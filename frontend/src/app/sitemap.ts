@@ -1,0 +1,24 @@
+import type { MetadataRoute } from "next";
+
+const SITE = "https://rastrodaemenda.com.br";
+
+/** Páginas principais do portal. As fichas (emendas, municípios, parlamentares) são alcançadas pelas listas. */
+const PAGINAS: { caminho: string; prioridade: number }[] = [
+  { caminho: "/", prioridade: 1 },
+  { caminho: "/como-funciona", prioridade: 0.9 },
+  { caminho: "/emendas", prioridade: 0.9 },
+  { caminho: "/mapa", prioridade: 0.8 },
+  { caminho: "/municipios", prioridade: 0.8 },
+  { caminho: "/estados", prioridade: 0.8 },
+  { caminho: "/parlamentares", prioridade: 0.8 },
+  { caminho: "/alertas", prioridade: 0.6 },
+  { caminho: "/assistente", prioridade: 0.6 },
+];
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return PAGINAS.map(({ caminho, prioridade }) => ({
+    url: `${SITE}${caminho}`,
+    changeFrequency: "weekly",
+    priority: prioridade,
+  }));
+}

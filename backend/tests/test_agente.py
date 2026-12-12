@@ -47,7 +47,7 @@ def test_recusa_vira_mensagem_neutra(monkeypatch) -> None:
         )
     )
     r = assistente.responder(None, 1, "pergunta", cliente=cli)
-    assert "Não consegui responder" in r["resposta"] and not gravado
+    assert "Não consegui responder" in r["resposta"] and not gravado and r["recusa"] is True
 
 
 def test_emenda_inexistente(monkeypatch) -> None:

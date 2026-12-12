@@ -1,0 +1,83 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+# Só leitura do código; nenhum segredo é usado aqui.
+permissions:
+  contents: read
+
+# Um novo push no mesmo ramo ou PR cancela a execução anterior.
+concurrency:
+  group: testes-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest com PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:16
+        env:
+          # Credenciais descartáveis do contêiner da CI (as mesmas do docker-compose.yml de desenvolvimento).
+          POSTGRES_USER: rastro
+          POSTGRES_PASSWORD: rastro
+          POSTGRES_DB: rastro
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rastro -d rastro"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Os testes de API trocam o nome do banco desta URL por "postgres" (para criar) e "rastro_teste" (para usar);
+      # o usuário rastro é superusuário do contêiner, então pode criar e apagar o rastro_teste.
+      DATABASE_URL: postgresql+psycopg://rastro:rastro@localhost:5432/rastro
+      # Sem banco, os testes de API falham em vez de serem pulados.
+      RASTRO_EXIGE_BANCO: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Instalar dependências (com as de desenvolvimento)
+        run: pip install -e ".[dev]"
+      - name: ruff check
+        run: ruff check .
+      - name: ruff format --check
+        run: ruff format --check .
+      - name: pytest
+        run: pytest -q -rs
+
+  frontend:
+    name: Frontend (lint + tsc + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build

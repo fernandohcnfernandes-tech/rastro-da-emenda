@@ -1,11 +1,13 @@
 """Testes de API contra um banco PostgreSQL de teste (rastro_teste), criado e populado pelo próprio teste.
 
-Pulados automaticamente se o PostgreSQL de desenvolvimento não estiver acessível.
+Pulados automaticamente se o PostgreSQL de desenvolvimento não estiver acessível; com RASTRO_EXIGE_BANCO definido
+(é o caso da CI), a falta do banco derruba os testes em vez de pulá-los.
 """
 
 from __future__ import annotations
 
 import json
+import os
 from datetime import date, timedelta
 
 import pytest
@@ -36,6 +38,8 @@ def cliente(monkeypatch_modulo):
             c.execute(text("CREATE DATABASE rastro_teste"))
         eng.dispose()
     except Exception as exc:  # pragma: no cover - ambiente sem banco
+        if os.environ.get("RASTRO_EXIGE_BANCO"):  # na CI, banco fora do ar é falha, não teste pulado
+            raise
         pytest.skip(f"PostgreSQL indisponível: {exc}")
     monkeypatch_modulo.setenv("DATABASE_URL", teste)
     modulo_config.config.cache_clear()
@@ -290,28 +294,103 @@ def test_assistente_sem_chave_e_com_resposta(cliente, monkeypatch) -> None:
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
 
-def test_dossie_com_analise_desativado(cliente, monkeypatch) -> None:
+def _cfg_dossie(ligado: bool, chave: str = "k"):
+    return lambda: type("C", (), {"anthropic_api_key": chave, "modelo_analise": "m", "dossie_com_analise": ligado})()
+
+
+@pytest.fixture
+def ia_espia(cliente, monkeypatch):
+    """Troca a IA e o gerador do PDF por espiões: registra cada chamada à IA e a análise que foi para o PDF."""
     from rastro.api import main
 
-    chamadas: list[int] = []
+    espia = {"ia": [], "analises": [], "resposta": {"resposta": "Há indício para apuração.", "cache": False}}
 
     def responder(conn, i, p, h=None):
-        chamadas.append(i)
-        return {"resposta": "análise", "cache": False}
+        espia["ia"].append((i, p))
+        if isinstance(espia["resposta"], Exception):
+            raise espia["resposta"]
+        return espia["resposta"]
+
+    gerar_real = main.dossie.gerar
+
+    def gerar(ficha, analise_ia=None):
+        espia["analises"].append(analise_ia)
+        return gerar_real(ficha, analise_ia=analise_ia)
 
     monkeypatch.setattr(main.assistente, "responder", responder)
-    for ligado, esperado in ((False, 0), (True, 1)):
-        monkeypatch.setattr(
-            main,
-            "config",
-            lambda ligado=ligado: type(
-                "C", (), {"anthropic_api_key": "k", "modelo_analise": "m", "dossie_com_analise": ligado}
-            )(),
-        )
-        main._uso.clear()
-        pdf = cliente.get("/emendas/1/dossie.pdf", params={"analise": "true"})
+    monkeypatch.setattr(main.dossie, "gerar", gerar)
+    main._uso.clear()
+    yield espia
+    main._uso.clear()
+
+
+def test_get_do_dossie_nunca_chama_a_ia(cliente, monkeypatch, ia_espia) -> None:
+    """Mesmo com tudo ligado, nenhum GET (o que um robô consegue seguir) dispara a chamada paga."""
+    from rastro.api import main
+
+    monkeypatch.setattr(main, "config", _cfg_dossie(True))
+    for params in ({}, {"analise": "true"}, {"analise": "1"}):
+        pdf = cliente.get("/emendas/1/dossie.pdf", params=params)
         assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
-        assert len(chamadas) == esperado
+        assert "com-analise" not in pdf.headers["content-disposition"]
+    assert cliente.get("/emendas/1/dossie-com-analise").status_code == 405
+    assert cliente.head("/emendas/1/dossie-com-analise").status_code == 405
+    assert ia_espia["ia"] == [] and ia_espia["analises"] == [None, None, None]
+    assert len(main._uso["*"]) == 0  # GET não consome o limite da IA
+
+
+def test_dossie_com_analise_desativado_ou_sem_chave(cliente, monkeypatch, ia_espia) -> None:
+    from rastro.api import main
+
+    for cfg, trecho in ((_cfg_dossie(False), "desativado"), (_cfg_dossie(True, chave=""), "não configurada")):
+        monkeypatch.setattr(main, "config", cfg)
+        r = cliente.post("/emendas/1/dossie-com-analise")
+        assert r.status_code == 503 and trecho in r.json()["detail"]
+        assert r.headers["content-type"].startswith("application/json")
+        assert cliente.get("/assistente").json()["dossie_com_analise"] is False
+    assert ia_espia["ia"] == [] and ia_espia["analises"] == []
+
+
+def test_dossie_com_analise_autorizado(cliente, monkeypatch, ia_espia) -> None:
+    from rastro.api import main
+
+    monkeypatch.setattr(main, "config", _cfg_dossie(True))
+    assert cliente.get("/assistente").json()["dossie_com_analise"] is True
+    r = cliente.post("/emendas/1/dossie-com-analise")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    assert r.headers["content-type"] == "application/pdf" and r.headers["cache-control"] == "no-store"
+    assert 'filename="dossie-emenda-1-com-analise.pdf"' in r.headers["content-disposition"]
+    assert ia_espia["ia"] == [(1, main.assistente.PERGUNTA_DOSSIE)]
+    assert ia_espia["analises"] == ["Há indício para apuração."]
+    assert cliente.post("/emendas/999/dossie-com-analise").status_code == 404
+    assert len(ia_espia["ia"]) == 1  # emenda inexistente não chega à IA
+
+
+def test_dossie_com_analise_falha_da_ia_e_explicita(cliente, monkeypatch, ia_espia) -> None:
+    """Falha, recusa ou resposta vazia da IA: erro 502 em JSON, nunca um PDF comum no lugar."""
+    from rastro.api import main
+
+    monkeypatch.setattr(main, "config", _cfg_dossie(True))
+    falhas = (
+        RuntimeError("sk-segredo fora do ar"),
+        {"resposta": "Não consegui responder a esta pergunta.", "cache": False, "recusa": True},
+        {"resposta": "  ", "cache": False},
+    )
+    for falha in falhas:
+        ia_espia["resposta"] = falha
+        r = cliente.post("/emendas/1/dossie-com-analise")
+        assert r.status_code == 502 and r.headers["content-type"].startswith("application/json")
+        assert "sem análise" in r.json()["detail"] and "segredo" not in r.text
+    assert len(ia_espia["ia"]) == 3 and ia_espia["analises"] == []
+
+
+def test_dossie_com_analise_respeita_o_limite(cliente, monkeypatch, ia_espia) -> None:
+    from rastro.api import main
+
+    monkeypatch.setattr(main, "config", _cfg_dossie(True))
+    monkeypatch.setattr(main, "LIMITE_POR_IP", 2)
+    codigos = [cliente.post("/emendas/1/dossie-com-analise").status_code for _ in range(3)]
+    assert codigos == [200, 200, 429] and len(ia_espia["ia"]) == 2  # barrado antes de chamar a IA
 
 
 def test_ferramentas_do_consultor_no_banco(cliente) -> None:

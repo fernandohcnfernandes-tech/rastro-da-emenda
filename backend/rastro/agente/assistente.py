@@ -238,7 +238,7 @@ def conversar(cli, modelo: str, sistema: str, ferramentas: list, mensagens: list
 def responder(
     conn: Connection, id_plano: int, pergunta: str, historico: list[dict[str, str]] | None = None, cliente=None
 ) -> dict[str, Any]:
-    """Devolve {resposta, ferramentas, modelo, cache}. Levanta LookupError se a emenda não existir."""
+    """Devolve {resposta, ferramentas, modelo, cache, recusa}. Levanta LookupError se a emenda não existir."""
     if not (cliente or config().anthropic_api_key):
         raise RuntimeError("ANTHROPIC_API_KEY não configurada")
     ficha = ficha_emenda(conn, id_plano)
@@ -278,10 +278,12 @@ def responder(
         "Não consegui responder a esta pergunta. Reformule com foco na emenda, nos contratos ou no dossiê.",
     )
     resultado = {"resposta": texto, "ferramentas": usadas, "modelo": getattr(resposta, "model", modelo)}
-    if resposta is not None and resposta.stop_reason != "refusal":
+    recusa = resposta is None or resposta.stop_reason == "refusal"
+    if not recusa:
         _cache_gravar(conn, chave, modelo, resultado)
     log("agente", "resposta", plano=id_plano, ferramentas=len(usadas), caracteres=len(texto))
-    return {**resultado, "cache": False}
+    # recusa: o texto é só o aviso de que não houve resposta (não vai para o cache nem para o dossiê).
+    return {**resultado, "cache": False, "recusa": recusa}
 
 
 PERGUNTA_DOSSIE = (

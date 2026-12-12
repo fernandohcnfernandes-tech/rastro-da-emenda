@@ -11,7 +11,10 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Rastro da Emenda", template: "%s · Rastro da Emenda" },
+  title: {
+    default: "Rastro da Emenda · para onde foi a emenda Pix da sua cidade",
+    template: "%s · Rastro da Emenda",
+  },
   description: "Segue cada real da emenda parlamentar até o contrato no município — e avisa quando o rastro some.",
   icons: { icon: "/marca/qkvworks-simbolo.svg" },
 };

@@ -51,6 +51,7 @@ Pré-requisitos: Docker, Python 3.12, Node 22.
 ```bash
 cp .env.example .env                # preencha as chaves (opcionais: ANTHROPIC_API_KEY, PORTAL_TRANSPARENCIA_API_KEY, SMTP_*)
                                     # IA no motor: MOTOR_USA_IA=true e MODELO_MOTOR=claude-haiku-5-5
+                                    # Dossiê com análise da IA: DOSSIE_COM_ANALISE=true (ver docs/decisoes.md)
                                     # chave sem workspace: ANTHROPIC_WORKSPACE_ID=<id do workspace>
 docker compose up -d db             # PostgreSQL 16 (porta em RASTRO_DB_PORTA, padrão 5432)
 cd backend
@@ -78,6 +79,10 @@ API_URL=http://localhost:8000 npm run dev      # http://localhost:3000
 ```
 
 Atualização semanal: `python -m rastro.jobs.atualizacao_semanal` (gera `docs/relatorios/atualizacao-semanal-AAAA-MM-DD.md`).
+
+CI: `.github/workflows/testes.yml` roda em todo push e pull request — backend (PostgreSQL 16, `ruff check`, `ruff format --check`, `pytest`) e frontend (`npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm run build`).
+
+Dossiê com análise da IA: desligado por padrão. Com `DOSSIE_COM_ANALISE=true` e `ANTHROPIC_API_KEY` no `.env` (e a API reiniciada), a ficha ganha o botão que pede a análise por `POST /emendas/{id}/dossie-com-analise`; o `GET /emendas/{id}/dossie.pdf` nunca chama a IA.
 
 ## Deploy (produção)
 

@@ -17,8 +17,9 @@ class Config(BaseSettings):
     modelo_motor: str = ""  # vazio = MODELO_ANALISE para contratos e MODELO_RAPIDO para diários
     modelo_rapido: str = "claude-haiku-5-5"
     modelo_analise: str = "claude-sonnet-5-5"
-    # Dossiê com análise da IA: desativado em 25/11/2026 (robôs seguiam o link e geravam uma análise do Sonnet
-    # por emenda). Só volta com DOSSIE_COM_ANALISE=true.
+    # Dossiê com análise da IA (uma chamada ao MODELO_ANALISE por emenda, com cache): só com DOSSIE_COM_ANALISE=true
+    # e ANTHROPIC_API_KEY. Desativado em 25/11/2026 porque robôs seguiam o link GET; desde 12/12/2026 a análise só
+    # sai por POST (botão na ficha) e o GET do dossiê nunca chama a IA. Ver docs/decisoes.md.
     dossie_com_analise: bool = False
 
     portal_transparencia_api_key: str = ""
@@ -40,6 +41,8 @@ class Config(BaseSettings):
     smtp_password: str = ""
     email_remetente: str = ""
     url_site: str = "http://localhost:3000"
+    # Origens aceitas pelo CORS da API, separadas por vírgula.
+    cors_origens: str = "https://rastrodaemenda.com.br,http://localhost:3000"
 
 
 @lru_cache

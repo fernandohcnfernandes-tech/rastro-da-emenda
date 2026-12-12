@@ -18,13 +18,20 @@ from rastro.agente import assistente, consultor
 from rastro.api import consultas, dossie
 from rastro.config import config
 from rastro.db.conexao import engine
+from rastro.log import log
 
 app = FastAPI(
     title="Rastro da Emenda",
     version=__version__,
     description="Segue cada real da emenda parlamentar até o contrato no município. Aponta indícios, não acusações.",
 )
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
+# O navegador só fala com o site (que repassa as chamadas à API pelo servidor); outras origens ficam de fora.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in config().cors_origens.split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
 
 Status = Literal["verde", "amarelo", "laranja", "vermelho", "azul", "cinza"]
 Alerta = Literal["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]
@@ -87,23 +94,64 @@ def emenda(id_plano_acao: int, conn: Conexao) -> dict:
 
 
 @app.get("/emendas/{id_plano_acao}/dossie.pdf")
-def emenda_dossie(id_plano_acao: int, conn: Conexao, request: Request, analise: bool = False) -> Response:
+def emenda_dossie(id_plano_acao: int, conn: Conexao) -> Response:
+    """Dossiê comum: só banco e PDF, nunca chama a IA.
+
+    O antigo `?analise=true` é ignorado de propósito (links antigos continuam abrindo o dossiê comum): um GET pode
+    ser seguido por robôs, e era assim que cada emenda virava uma chamada paga. A análise só sai pelo POST abaixo.
+    """
     ficha = consultas.ficha_emenda(conn, id_plano_acao)
     if not ficha:
         raise HTTPException(404, "Plano de ação não encontrado")
-    texto_ia = None
-    cfg = config()
-    if analise and getattr(cfg, "dossie_com_analise", False) and cfg.anthropic_api_key:
-        _limitar(request)
-        try:
-            texto_ia = assistente.responder(conn, id_plano_acao, assistente.PERGUNTA_DOSSIE)["resposta"]
-            conn.commit()
-        except Exception:  # o dossiê sai sem a análise se a IA falhar
-            texto_ia = None
     return Response(
-        dossie.gerar(ficha, analise_ia=texto_ia),
+        dossie.gerar(ficha),
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="dossie-emenda-{id_plano_acao}.pdf"'},
+    )
+
+
+def _dossie_com_analise_ligado() -> bool:
+    cfg = config()
+    return bool(getattr(cfg, "dossie_com_analise", False) and cfg.anthropic_api_key)
+
+
+@app.post("/emendas/{id_plano_acao}/dossie-com-analise")
+def emenda_dossie_com_analise(id_plano_acao: int, conn: Conexao, request: Request) -> Response:
+    """Dossiê com a seção "Análise assistida por IA". Só POST (ação explícita na ficha): robôs não seguem.
+
+    Devolve o PDF com a análise ou um erro explícito; nunca o dossiê comum no lugar.
+    """
+    cfg = config()
+    if not getattr(cfg, "dossie_com_analise", False):
+        raise HTTPException(503, "Dossiê com análise da IA desativado nesta instalação.")
+    if not cfg.anthropic_api_key:
+        raise HTTPException(503, "Dossiê com análise da IA indisponível: IA não configurada.")
+    ficha = consultas.ficha_emenda(conn, id_plano_acao)
+    if not ficha:
+        raise HTTPException(404, "Plano de ação não encontrado")
+    _limitar(request)
+    try:
+        resultado = assistente.responder(conn, id_plano_acao, assistente.PERGUNTA_DOSSIE)
+    except LookupError:
+        raise HTTPException(404, "Plano de ação não encontrado") from None
+    except Exception as exc:
+        conn.rollback()
+        log("api", "dossie_com_analise:erro", plano=id_plano_acao, erro=type(exc).__name__)
+        raise HTTPException(
+            502, "A IA não conseguiu gerar a análise agora. Tente de novo mais tarde ou baixe o dossiê sem análise."
+        ) from None
+    texto = (resultado.get("resposta") or "").strip()
+    if resultado.get("recusa") or not texto:
+        conn.rollback()
+        raise HTTPException(502, "A IA não gerou a análise desta emenda. Baixe o dossiê sem análise.")
+    conn.commit()  # grava o cache da resposta
+    return Response(
+        dossie.gerar(ficha, analise_ia=texto),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="dossie-emenda-{id_plano_acao}-com-analise.pdf"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -313,7 +361,11 @@ class Pergunta(BaseModel):
 
 @app.get("/assistente")
 def assistente_status() -> dict:
-    return {"disponivel": bool(config().anthropic_api_key), "modelo": config().modelo_analise}
+    return {
+        "disponivel": bool(config().anthropic_api_key),
+        "modelo": config().modelo_analise,
+        "dossie_com_analise": _dossie_com_analise_ligado(),
+    }
 
 
 @app.post("/emendas/{id_plano_acao}/assistente")

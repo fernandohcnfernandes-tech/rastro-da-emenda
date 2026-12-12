@@ -30,7 +30,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ caminho: string
 export async function POST(req: Request, ctx: { params: Promise<{ caminho: string[] }> }) {
   const { caminho } = await ctx.params;
   const rota = caminho.join("/");
-  if (rota !== "assinaturas" && rota !== "acessos" && rota !== "assistente/perguntar" && !/^emendas\/\d+\/assistente$/.test(rota)) {
+  // dossie-com-analise: só POST (botão da ficha); um GET nesse caminho recebe 405 da API e nunca chama a IA.
+  if (
+    rota !== "assinaturas" &&
+    rota !== "acessos" &&
+    rota !== "assistente/perguntar" &&
+    !/^emendas\/\d+\/(assistente|dossie-com-analise)$/.test(rota)
+  ) {
     return Response.json({ detail: "não permitido" }, { status: 405 });
   }
   return repassar(req, caminho);

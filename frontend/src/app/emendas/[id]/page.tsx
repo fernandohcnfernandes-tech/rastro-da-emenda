@@ -1,10 +1,11 @@
-import { Download, ExternalLink, Sparkles } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Abas } from "@/components/Abas";
 import { Assistente } from "@/components/Assistente";
+import { BotaoDossieIA } from "@/components/BotaoDossieIA";
 import { LinhaDoTempo } from "@/components/LinhaDoTempo";
 import { Aviso, BotaoLink, Cartao, ErroApi, Rotulo, Selo, TituloCartao, Vazio } from "@/components/ui";
 import { ErroApi as ErroDaApi, api } from "@/lib/api";
@@ -44,6 +45,10 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
     if (e instanceof ErroDaApi && e.status === 404) notFound();
     return <ErroApi />;
   }
+  // Consulta barata (não chama a IA): diz se o dossiê com análise está ligado (DOSSIE_COM_ANALISE + chave).
+  const dossieComAnalise = await api<{ dossie_com_analise?: boolean }>("/assistente")
+    .then((s) => s.dossie_com_analise === true)
+    .catch(() => false);
   const validas = f.evidencias.filter((e) => e.conta_como_evidencia).length;
   const contabil = f.detalhes?.contabil ?? null;
 
@@ -252,18 +257,12 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="text-[28px] font-semibold leading-tight tracking-tight">{f.beneficiario}</h2>
           <Selo status={f.status} grande />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <BotaoLink href={`/api/emendas/${f.id_plano_acao}/dossie.pdf`} primario externo>
             <Download className="h-4 w-4" /> Baixar dossiê (PDF)
           </BotaoLink>
-          {/* Desativado em 25/11/2026: robôs seguiam o link e geravam uma análise da IA por emenda. */}
-          <span
-            aria-disabled="true"
-            title="Temporariamente indisponível"
-            className="inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg border border-borda bg-superficie-2 px-4 text-sm font-medium text-discreto opacity-60"
-          >
-            <Sparkles className="h-4 w-4" /> Dossiê com análise da IA (indisponível)
-          </span>
+          {/* Botão (POST), não link: em 25/11/2026 robôs seguiam o link GET e geravam uma análise da IA por emenda. */}
+          <BotaoDossieIA idPlano={f.id_plano_acao} disponivel={dossieComAnalise} />
         </div>
       </header>
       <p className="max-w-4xl text-[15px] leading-relaxed text-cinza-claro">{f.justificativa ?? "Ainda não avaliada."}</p>
