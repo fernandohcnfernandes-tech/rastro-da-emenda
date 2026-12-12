@@ -43,8 +43,8 @@ export default function PaginaWhatsApp() {
               <h2 className="text-lg font-semibold text-texto">Como começar</h2>
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-apoio">
                 <li>Clique em “Abrir nova conversa” e envie a mensagem que já aparece preenchida.</li>
-                <li>O Rastro explica quais dados precisa guardar e só continua depois do seu consentimento.</li>
-                <li>Informe sua cidade e escolha se prefere um resumo semanal ou apenas novidades importantes.</li>
+                <li>Pesquise emendas, parlamentares, cidades e obras sem precisar de cadastro.</li>
+                <li>Para acompanhar uma cidade ou parlamentar, autorize o armazenamento e escolha como receber novidades.</li>
               </ol>
               <p className="mt-4 text-sm text-apoio">
                 Número oficial: <strong className="text-texto">{WHATSAPP_NUMERO_FORMATADO}</strong>
@@ -67,8 +67,9 @@ export default function PaginaWhatsApp() {
           <Cartao>
             <TituloCartao>Privacidade e segurança</TituloCartao>
             <ul className="space-y-3 text-sm leading-relaxed text-apoio">
-              <li className="flex gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#25D366]" />Guardamos somente o número, cidades, parlamentares, frequência e mensagens recentes necessárias para manter o contexto.</li>
+              <li className="flex gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#25D366]" />A conversa é apagada em 24 horas. O número, as preferências e a frequência só ficam guardados para avisos autorizados.</li>
               <li>O serviço não pede CPF, endereço, dados bancários, senha ou pagamento.</li>
+              <li>O telefone não é enviado à inteligência artificial. O texto da pergunta é enviado à Anthropic para gerar a resposta.</li>
               <li>Envie <strong className="text-texto">MEUS DADOS</strong> para conferir o que está guardado.</li>
               <li>Envie <strong className="text-texto">SAIR</strong> para apagar seus dados e interromper as mensagens.</li>
             </ul>
@@ -93,6 +94,7 @@ export default function PaginaWhatsApp() {
           <p>As respostas usam os dados do Rastro da Emenda e podem conter erros de associação ou de inteligência artificial. Confira sempre os documentos e links oficiais antes de concluir.</p>
           <p>As cores são indícios para orientar a fiscalização, nunca acusações. O assistente não recebe denúncias; para isso, use a Ouvidoria Fala.BR, o Ministério Público ou o Tribunal de Contas competente.</p>
           <p>A Meta permite mensagens livres por 24 horas após a sua última mensagem. Avisos posteriores dependem de um modelo de mensagem previamente aprovado pela plataforma.</p>
+          <p>Quem só pesquisa e não autoriza avisos tem o contato apagado após 30 dias sem conversar. Preferências autorizadas são apagadas após 12 meses sem interação ou imediatamente com o comando SAIR.</p>
           <p>Ao abrir a conversa, o uso do aplicativo também fica sujeito aos termos e à política de privacidade do WhatsApp.</p>
         </section>
       </div>
