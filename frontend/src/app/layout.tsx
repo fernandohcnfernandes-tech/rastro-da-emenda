@@ -6,7 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { Rodape } from "@/components/Rodape";
 import { SCRIPT_TEMA } from "@/components/SeletorTema";
 import { WidgetWhatsApp } from "@/components/WhatsApp";
-import { DESCRICAO, SITE, TITULO } from "@/lib/site";
+import { DESCRICAO, IMAGEM_SOCIAL, SITE, TITULO } from "@/lib/site";
 
 import "./globals.css";
 
@@ -19,14 +19,18 @@ export const metadata: Metadata = {
     template: "%s · Rastro da Emenda",
   },
   description: DESCRICAO,
+  authors: [{ name: "Equipe QKV", url: "https://www.qkv.com.br" }],
+  creator: "Equipe QKV",
+  publisher: "Equipe QKV",
   openGraph: {
     type: "website",
     locale: "pt_BR",
     siteName: "Rastro da Emenda",
     title: TITULO,
     description: DESCRICAO,
+    images: [IMAGEM_SOCIAL],
   },
-  twitter: { card: "summary", title: TITULO, description: DESCRICAO },
+  twitter: { card: "summary_large_image", title: TITULO, description: DESCRICAO, images: [IMAGEM_SOCIAL.url] },
   icons: { icon: "/marca/qkvworks-simbolo.svg" },
 };
 
@@ -39,7 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="font-sans antialiased">
         <AppShell
           rodape={
-            <Suspense fallback={<p>Atualização: carregando…</p>}>
+            <Suspense fallback={<p>Base: carregando…</p>}>
               <Rodape />
             </Suspense>
           }

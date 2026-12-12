@@ -1,11 +1,29 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 
 import { ContadorAcessos } from "@/components/ContadorAcessos";
 import { CabecalhoPagina } from "@/components/ui";
 import { CORES, ROTULOS } from "@/lib/formato";
+import { IMAGEM_SOCIAL, SITE } from "@/lib/site";
 import type { Status } from "@/lib/tipos";
 
-export const metadata = { title: "Como funciona" };
+const DESCRICAO_COMO_FUNCIONA = "Entenda as fontes públicas, o cruzamento de dados, as seis cores do semáforo e os limites do Rastro da Emenda.";
+
+export const metadata: Metadata = {
+  title: "Como funciona",
+  description: DESCRICAO_COMO_FUNCIONA,
+  alternates: { canonical: "/como-funciona" },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Rastro da Emenda",
+    title: "Como funciona o Rastro da Emenda",
+    description: DESCRICAO_COMO_FUNCIONA,
+    url: `${SITE}/como-funciona`,
+    images: [IMAGEM_SOCIAL],
+  },
+  twitter: { card: "summary_large_image", title: "Como funciona o Rastro da Emenda", description: DESCRICAO_COMO_FUNCIONA, images: [IMAGEM_SOCIAL.url] },
+};
 
 const SEMAFORO: [Status, string][] = [
   ["verde", "Há contrato compatível com o objeto e o valor da emenda (no PNCP, no Tribunal de Contas ou em extrato publicado no diário oficial), com confiança de pelo menos 60% e cobrindo ao menos 70% do valor repassado."],

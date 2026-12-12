@@ -14,5 +14,5 @@ export async function Rodape() {
   } catch {
     /* API fora do ar */
   }
-  return <p>Dados atualizados em {texto}</p>;
+  return <p>Base atualizada em {texto}</p>;
 }

@@ -30,7 +30,7 @@ async function Conteudo({ params }: { params: Promise<{ nome: string }> }) {
         <FotoParlamentar url={perfil?.url_foto ?? null} nome={p.nome} tamanho={112} />
         <div className="min-w-0 flex-1 space-y-2">
           <Rotulo>{perfil ? `${CASA[perfil.casa]}${perfil.situacao ? ` · ${perfil.situacao}` : ""}` : "Parlamentar"}</Rotulo>
-          <h2 className="text-[28px] font-semibold leading-tight tracking-tight">{perfil?.nome ?? p.nome}</h2>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{perfil?.nome ?? p.nome}</h1>
           {perfil && (
             <p className="text-apoio">
               {perfil.partido ?? "sem partido informado"}

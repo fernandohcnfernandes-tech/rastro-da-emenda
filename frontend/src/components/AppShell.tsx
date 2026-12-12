@@ -227,7 +227,6 @@ export function AppShell({ children, rodape }: { children: React.ReactNode; roda
         {!estreito && (
           <div className="space-y-2 px-3 text-[11px] leading-relaxed text-discreto">
             <p>O sistema aponta indícios para apuração, nunca acusações.</p>
-            {rodape}
           </div>
         )}
         <button
@@ -257,11 +256,11 @@ export function AppShell({ children, rodape }: { children: React.ReactNode; roda
           <button onClick={() => setGaveta(true)} className="rounded-lg p-2 text-apoio hover:bg-superficie-2 lg:hidden" aria-label="Abrir menu">
             <Menu className="h-5 w-5" />
           </button>
-          <h1 className="hidden text-[15px] font-semibold text-texto sm:block">
+          <p className="hidden text-[15px] font-semibold text-texto sm:block">
             <Suspense fallback="Rastro da Emenda">
               <TituloPagina />
             </Suspense>
-          </h1>
+          </p>
           <form onSubmit={buscar} role="search" className="ml-auto flex w-full max-w-md items-center">
             <label className="relative w-full">
               <span className="sr-only">Buscar</span>
@@ -283,6 +282,9 @@ export function AppShell({ children, rodape }: { children: React.ReactNode; roda
           </Suspense>
           {children}
         </main>
+        <footer className="border-t border-apoio/15 px-4 py-4 text-center text-xs text-discreto sm:px-8">
+          {rodape}
+        </footer>
       </div>
     </div>
   );

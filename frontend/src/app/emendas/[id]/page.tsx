@@ -1,4 +1,5 @@
 import { Download, ExternalLink } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,10 +10,39 @@ import { BotaoDossieIA } from "@/components/BotaoDossieIA";
 import { LinhaDoTempo } from "@/components/LinhaDoTempo";
 import { Aviso, BotaoLink, Cartao, ErroApi, Rotulo, Selo, TituloCartao, Vazio } from "@/components/ui";
 import { ErroApi as ErroDaApi, api } from "@/lib/api";
-import { CORES, NOME_FONTE, brl, data, numero } from "@/lib/formato";
+import { CORES, NOME_FONTE, ROTULOS, brl, data, numero } from "@/lib/formato";
+import { IMAGEM_SOCIAL, SITE } from "@/lib/site";
 import type { Ficha } from "@/lib/tipos";
 
-export const metadata = { title: "Ficha da emenda" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) return { title: "Ficha da emenda" };
+  try {
+    const f = await api<Ficha>(`/emendas/${id}`);
+    const numeroEmenda = f.emenda_numero ?? id;
+    const local = f.municipio && f.uf ? `${f.municipio}/${f.uf}` : f.beneficiario ?? "beneficiário não informado";
+    const valor = brl(f.repassado ?? f.valor_previsto).replace(/\u00a0/g, " ");
+    const titulo = `Emenda ${numeroEmenda} – ${local} – ${valor} | Rastro da Emenda`;
+    const descricao = `Consulte pagamentos, documentos, fontes e a avaliação desta emenda Pix para ${local}. Situação: ${ROTULOS[f.status]}.`;
+    return {
+      title: { absolute: titulo },
+      description: descricao,
+      alternates: { canonical: `/emendas/${id}` },
+      openGraph: {
+        type: "article",
+        locale: "pt_BR",
+        siteName: "Rastro da Emenda",
+        title: titulo,
+        description: descricao,
+        url: `${SITE}/emendas/${id}`,
+        images: [IMAGEM_SOCIAL],
+      },
+      twitter: { card: "summary_large_image", title: titulo, description: descricao, images: [IMAGEM_SOCIAL.url] },
+    };
+  } catch {
+    return { title: "Ficha da emenda" };
+  }
+}
 
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
@@ -254,7 +284,7 @@ async function Conteudo({ params }: { params: Promise<{ id: string }> }) {
           <Rotulo>
             Emenda Pix {f.emenda_numero} · plano {f.codigo_plano_acao}
           </Rotulo>
-          <h2 className="text-[28px] font-semibold leading-tight tracking-tight">{f.beneficiario}</h2>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{f.beneficiario}</h1>
           <Selo status={f.status} grande />
         </div>
         <div className="flex flex-wrap items-start gap-2">

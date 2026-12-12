@@ -47,8 +47,8 @@ export function GraficoUF({ porUf }: { porUf: Resumo["por_uf"] }) {
       <ul className="grid gap-x-8 gap-y-2 md:grid-cols-2">
         {ordenadas.map((u) => (
           <li key={u.uf} className="flex items-center gap-3 text-sm">
-            <Link href={`/emendas?uf=${u.uf}`} className="w-7 font-medium text-cinza-claro hover:text-forte">
-              {u.uf}
+            <Link href={`/emendas?uf=${u.uf}`} className="w-12 shrink-0 whitespace-nowrap font-medium text-cinza-claro hover:text-forte">
+              {u.uf} —{" "}
             </Link>
             <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-superficie-3">
               <div className="flex h-full" style={{ width: `${(100 * total(u)) / maior}%` }}>
@@ -58,7 +58,9 @@ export function GraficoUF({ porUf }: { porUf: Resumo["por_uf"] }) {
                 })}
               </div>
             </div>
-            <span className="w-20 text-right tabular-nums text-discreto">{medida === "valor" ? brlCompacto(u.repassado) : numero(u.emendas)}</span>
+            <span className="w-32 shrink-0 whitespace-nowrap text-right tabular-nums text-discreto">
+              {medida === "valor" ? brlCompacto(u.repassado) : `${numero(u.emendas)} emendas`}
+            </span>
           </li>
         ))}
       </ul>

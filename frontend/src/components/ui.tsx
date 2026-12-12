@@ -22,7 +22,7 @@ export function CabecalhoPagina({
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0 space-y-2">
         {rotulo && <Rotulo>{rotulo}</Rotulo>}
-        <h2 className="text-[28px] font-semibold leading-tight tracking-tight text-texto sm:text-[32px]">{titulo}</h2>
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-texto sm:text-[32px]">{titulo}</h1>
         {descricao && <div className="max-w-3xl text-[15px] leading-relaxed text-apoio">{descricao}</div>}
       </div>
       {acoes && <div className="flex flex-wrap gap-2">{acoes}</div>}
@@ -136,6 +136,7 @@ export function BarraSemaforo({
               <>
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ background: CORES[s] }} />
                 <span className="font-medium text-texto tabular-nums">{numero(contagem[s] ?? 0)}</span>
+                {" "}
                 <span className="text-apoio">{ROTULOS[s]}</span>
               </>
             );

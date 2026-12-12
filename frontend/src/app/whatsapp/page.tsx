@@ -1,13 +1,27 @@
 import { BellRing, MapPin, MessageSquareText, ShieldCheck, Users } from "lucide-react";
+import type { Metadata } from "next";
 
 import { IconeWhatsApp } from "@/components/WhatsApp";
 import { BotaoLink, CabecalhoPagina, Cartao, TituloCartao } from "@/components/ui";
+import { IMAGEM_SOCIAL, SITE } from "@/lib/site";
 import { WHATSAPP_NUMERO_FORMATADO, WHATSAPP_URL } from "@/lib/whatsapp";
 
-export const metadata = {
+const DESCRICAO_WHATSAPP = "Converse com o Rastro da Emenda no WhatsApp para consultar emendas Pix, acompanhar cidades e parlamentares e receber novidades.";
+
+export const metadata: Metadata = {
   title: "Use o WhatsApp",
-  description: "Converse com o Rastro da Emenda no WhatsApp para consultar emendas Pix, acompanhar cidades e parlamentares e receber novidades.",
+  description: DESCRICAO_WHATSAPP,
   alternates: { canonical: "/whatsapp" },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Rastro da Emenda",
+    title: "Use o Rastro da Emenda no WhatsApp",
+    description: DESCRICAO_WHATSAPP,
+    url: `${SITE}/whatsapp`,
+    images: [IMAGEM_SOCIAL],
+  },
+  twitter: { card: "summary_large_image", title: "Use o Rastro da Emenda no WhatsApp", description: DESCRICAO_WHATSAPP, images: [IMAGEM_SOCIAL.url] },
 };
 
 const COMANDOS = [
