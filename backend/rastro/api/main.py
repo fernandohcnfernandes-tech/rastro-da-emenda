@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 import time
 from collections import defaultdict, deque
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, field_validator
 from sqlalchemy import Connection, text
@@ -17,8 +18,10 @@ from rastro import __version__
 from rastro.agente import assistente, consultor
 from rastro.api import consultas, dossie
 from rastro.config import config
-from rastro.db.conexao import engine
+from rastro.db.conexao import engine, transacao
 from rastro.log import log
+from rastro.whatsapp import agente as agente_whatsapp
+from rastro.whatsapp import meta
 
 app = FastAPI(
     title="Rastro da Emenda",
@@ -408,3 +411,35 @@ def perguntar_portal(corpo: Pergunta, request: Request, conn: Conexao) -> dict:
 @app.get("/coleta")
 def coleta(conn: Conexao) -> list:
     return consultas.coleta(conn)
+
+
+# ------------------------------------------------------------------------------------- WhatsApp (Cloud API)
+
+
+@app.get("/whatsapp/webhook")
+def whatsapp_verificar(
+    modo: str = Query("", alias="hub.mode"),
+    token: str = Query("", alias="hub.verify_token"),
+    desafio: str = Query("", alias="hub.challenge"),
+) -> Response:
+    """Verificação do webhook pela Meta: devolve o hub.challenge se o token combinar."""
+    esperado = config().whatsapp_verify_token
+    if modo == "subscribe" and esperado and token == esperado:
+        return Response(desafio, media_type="text/plain")
+    raise HTTPException(403, "token de verificação inválido")
+
+
+@app.post("/whatsapp/webhook")
+async def whatsapp_receber(request: Request, tarefas: BackgroundTasks) -> dict:
+    """Recebe mensagens. Responde 200 na hora (a Meta reenvia se demorar) e trata a conversa em segundo plano."""
+    corpo = await request.body()
+    if not meta.assinatura_valida(corpo, request.headers.get("x-hub-signature-256"), config().whatsapp_app_secret):
+        raise HTTPException(401, "assinatura inválida")
+    try:
+        payload = json.loads(corpo)
+    except ValueError:
+        raise HTTPException(400, "JSON inválido") from None
+    recebidas = meta.mensagens_recebidas(payload)
+    if recebidas:
+        tarefas.add_task(agente_whatsapp.tratar_webhook, recebidas, transacao, meta.enviar_texto)
+    return {"ok": True}

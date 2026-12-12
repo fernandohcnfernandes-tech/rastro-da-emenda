@@ -1,0 +1,211 @@
+"""Agente do WhatsApp: assinatura e payload da Meta, comandos, avisos e o fluxo completo no banco de teste."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from rastro import config as modulo_config
+from rastro.alertas import Mudanca
+from rastro.db import conexao
+from rastro.whatsapp import agente, meta
+from rastro.whatsapp.avisos import Assinante, montar_avisos
+from tests.test_api import _popular, _url_teste
+
+SEGREDO = "segredo-de-teste"
+
+
+def _payload(texto: str, id_msg: str = "wamid.1", telefone: str = "5584999990000") -> dict:
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messages": [{"id": id_msg, "from": telefone, "type": "text", "text": {"body": texto}}]
+                        },
+                    }
+                ]
+            }
+        ],
+    }
+
+
+def _assinar(corpo: bytes) -> str:
+    return "sha256=" + hmac.new(SEGREDO.encode(), corpo, hashlib.sha256).hexdigest()
+
+
+# --------------------------------------------------------------------------------------------- sem banco
+
+
+def test_assinatura() -> None:
+    corpo = b'{"a": 1}'
+    assert meta.assinatura_valida(corpo, _assinar(corpo), SEGREDO)
+    assert not meta.assinatura_valida(corpo + b" ", _assinar(corpo), SEGREDO)
+    assert not meta.assinatura_valida(corpo, None, SEGREDO)
+    assert not meta.assinatura_valida(corpo, _assinar(corpo), "")  # sem segredo configurado: recusa
+
+
+def test_mensagens_recebidas_ignora_status_e_le_botao() -> None:
+    p = _payload("  Oi ")
+    p["entry"][0]["changes"].append({"value": {"statuses": [{"id": "x", "status": "delivered"}]}})
+    p["entry"][0]["changes"][0]["value"]["messages"].append(
+        {"id": "wamid.2", "from": "55", "type": "interactive", "interactive": {"button_reply": {"title": "Sim"}}}
+    )
+    p["entry"][0]["changes"][0]["value"]["messages"].append({"id": "wamid.3", "from": "55", "type": "audio"})
+    assert meta.mensagens_recebidas(p) == [
+        meta.Recebida("wamid.1", "5584999990000", "Oi"),
+        meta.Recebida("wamid.2", "55", "Sim"),
+        meta.Recebida("wamid.3", "55", ""),
+    ]
+
+
+def test_normalizar_comandos() -> None:
+    assert agente.normalizar("  não! ") == "NAO"
+    assert agente.normalizar("Meus   dados") == "MEUS DADOS"
+    assert agente.normalizar("Frequência") == "FREQUENCIA"
+
+
+def test_montar_avisos_limita_itens_e_respeita_frequencia() -> None:
+    agora = datetime(2026, 12, 12, tzinfo=UTC)
+    mudancas = [
+        Mudanca(i, f"2024{i}", "MUN", "2401859", "Fulana", "azul", "verde" if i else "amarelo") for i in range(7)
+    ]
+    assinantes = [
+        Assinante("1", "semanal", "2401859", "Exemplo/RN", agora - timedelta(hours=2)),
+        Assinante("2", "importante", "2401859", "Exemplo/RN", agora - timedelta(days=3)),
+        Assinante("3", "semanal", "9999999", "Outra/RN", agora),
+    ]
+    avisos = montar_avisos(mudancas, assinantes, "https://site/", agora)
+    assert [(a.telefone, a.quantidade, a.na_janela) for a in avisos] == [("1", 7, True), ("2", 6, False)]
+    assert avisos[0].texto.count("• Emenda") == 5 and "e mais 2" in avisos[0].texto
+    assert "https://site/emendas/1" in avisos[0].texto and avisos[0].link == "https://site/municipios/2401859"
+
+
+# --------------------------------------------------------------------------------------------- com banco
+
+
+@pytest.fixture(scope="module")
+def banco():
+    mp = pytest.MonkeyPatch()
+    admin, teste = _url_teste()
+    try:
+        eng = create_engine(admin, isolation_level="AUTOCOMMIT")
+        with eng.connect() as c:
+            c.execute(text("DROP DATABASE IF EXISTS rastro_teste WITH (FORCE)"))
+            c.execute(text("CREATE DATABASE rastro_teste"))
+        eng.dispose()
+    except Exception as exc:  # pragma: no cover - ambiente sem banco
+        pytest.skip(f"PostgreSQL indisponível: {exc}")
+    mp.setenv("DATABASE_URL", teste)
+    mp.setenv("WHATSAPP_APP_SECRET", SEGREDO)
+    mp.setenv("WHATSAPP_VERIFY_TOKEN", "token-verificacao")
+    mp.setenv("URL_SITE", "https://rastro.teste")
+    modulo_config.config.cache_clear()
+    conexao.engine.cache_clear()
+    from rastro.db.migrar import aplicar
+
+    aplicar()
+    _popular()
+    yield
+    conexao.engine().dispose()
+    conexao.engine.cache_clear()
+    mp.undo()
+    modulo_config.config.cache_clear()
+
+
+class _ClienteFalso:
+    """Imita o SDK: 1ª chamada pede a ferramenta buscar_municipio, 2ª responde com texto."""
+
+    def __init__(self) -> None:
+        self.chamadas: list[dict] = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._criar))
+
+    def _criar(self, **kw):
+        self.chamadas.append(kw)
+        if len(self.chamadas) == 1:
+            uso = SimpleNamespace(type="tool_use", id="t1", name="buscar_municipio", input={"nome": "Exemplo"})
+            return SimpleNamespace(stop_reason="tool_use", content=[uso], model="falso")
+        return SimpleNamespace(
+            stop_reason="end_turn",
+            content=[SimpleNamespace(type="text", text="Achei Exemplo do Norte/RN.")],
+            model="falso",
+        )
+
+
+def _processar(texto: str, id_msg: str, cliente=None) -> str | None:
+    with conexao.transacao() as conn:
+        return agente.processar(conn, meta.Recebida(id_msg, "5584999990000", texto), cliente)
+
+
+def _contar(tabela: str) -> int:
+    with conexao.transacao() as conn:
+        return conn.execute(text(f"SELECT count(*) FROM {tabela} WHERE telefone = '5584999990000'")).scalar_one()
+
+
+def test_fluxo_consentimento_ferramentas_e_sair(banco) -> None:
+    assert _processar("oi", "m1") == agente.SAUDACAO
+    assert _processar("oi", "m1") is None  # reenvio da Meta: ignorado
+    assert _processar("talvez", "m2") == agente.PEDE_CONSENTIMENTO
+    assert _processar("Sim!", "m3") == agente.CONSENTIU
+
+    cliente = _ClienteFalso()
+    assert _processar("Exemplo do Norte", "m4", cliente) == "Achei Exemplo do Norte/RN."
+    resultado = cliente.chamadas[1]["messages"][-1]["content"][0]["content"]
+    assert "2401859" in resultado  # a ferramenta leu o banco do Rastro
+    assert "5584999990000" not in json.dumps(cliente.chamadas[0]["messages"], default=str)  # telefone não vai para a IA
+
+    with conexao.transacao() as conn:
+        assert agente.executar_ferramenta(conn, "5584999990000", "acompanhar_cidade", {"codigo_ibge": "2401859"})["ok"]
+        retrato = agente.executar_ferramenta(conn, "5584999990000", "retrato_municipio", {"codigo_ibge": "2401859"})
+        assert retrato["total_emendas"] == 2 and retrato["emendas_por_cor"] == {"verde": 1, "vermelho": 1}
+        assert retrato["maiores_emendas"][0]["link"].startswith("https://rastro.teste/emendas/")
+        assert agente.executar_ferramenta(conn, "5584999990000", "acompanhar_parlamentar", {"nome_parlamentar": "X"})[
+            "erro"
+        ]
+        assert agente.executar_ferramenta(
+            conn, "5584999990000", "acompanhar_parlamentar", {"nome_parlamentar": "Fulana de Tal"}
+        )["ok"]
+
+    dados = _processar("meus dados", "m5")
+    assert "Exemplo do Norte/RN" in dados and "Fulana de Tal" in dados
+    assert _contar("wa_mensagem") == 2
+
+    assert _processar("SAIR", "m6") == agente.SAIU
+    assert (_contar("wa_contato"), _contar("wa_cidade"), _contar("wa_parlamentar"), _contar("wa_mensagem")) == (0,) * 4
+
+
+def test_recusa_nao_guarda_nada(banco) -> None:
+    with conexao.transacao() as conn:
+        assert agente.processar(conn, meta.Recebida("r1", "5511000000000", "olá"), None) == agente.SAUDACAO
+        assert agente.processar(conn, meta.Recebida("r2", "5511000000000", "não"), None).startswith("Tudo bem")
+        assert conn.execute(text("SELECT count(*) FROM wa_contato WHERE telefone = '5511000000000'")).scalar_one() == 0
+
+
+def test_webhook_verificacao_e_assinatura(banco, monkeypatch) -> None:
+    from rastro.api.main import app
+
+    enviados: list[tuple[str, str]] = []
+    monkeypatch.setattr(meta, "enviar_texto", lambda t, x: enviados.append((t, x)) or True)
+    cli = TestClient(app)
+    ok = cli.get(
+        "/whatsapp/webhook",
+        params={"hub.mode": "subscribe", "hub.verify_token": "token-verificacao", "hub.challenge": "123"},
+    )
+    assert ok.status_code == 200 and ok.text == "123"
+    assert cli.get("/whatsapp/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "x"}).status_code == 403
+
+    corpo = json.dumps(_payload("oi", "w1", "5521000000000")).encode()
+    assert cli.post("/whatsapp/webhook", content=corpo, headers={"x-hub-signature-256": "sha256=0"}).status_code == 401
+    r = cli.post("/whatsapp/webhook", content=corpo, headers={"x-hub-signature-256": _assinar(corpo)})
+    assert r.status_code == 200
+    assert enviados == [("5521000000000", agente.SAUDACAO)]  # tarefa em segundo plano roda ao fim da resposta
