@@ -4,11 +4,16 @@
 
 Projeto da equipe **QKV** para o **Hack Brasil 2026** — trilha **Logística & automação**.
 
-**Demo:** https://rastrodaemenda.com.br
+## Links
 
-**Slides:** [apresentação do Rastro da Emenda](https://docs.google.com/presentation/d/1pJsNQUmAlgYajQVtKE2UXOakGxh9AChIr2ffEkyYH0w/edit?usp=sharing)
+- **Site:** https://rastrodaemenda.com.br
+- **WhatsApp (Qkv Rastro):** https://rastrodaemenda.com.br/whatsapp
+- **Slides do pitch:** https://docs.google.com/presentation/d/1pJsNQUmAlgYajQVtKE2UXOakGxh9AChIr2ffEkyYH0w/edit?usp=sharing
+- **Deck animado:** https://rastro-pitch.vercel.app
 
-**WhatsApp:** [converse com o Rastro da Emenda](https://wa.me/5512953700096?text=Ol%C3%A1%21%20Quero%20usar%20o%20Rastro%20da%20Emenda%20no%20WhatsApp.)
+## Validação externa
+
+Manifestações de interesse por escrito, assinadas digitalmente em 12/12/2026: [4ª Promotoria de Justiça de Abreu e Lima (MPPE)](docs/validacao/carta-mppe-4pj-abreu-e-lima.pdf) e [juiz federal do TRF5 (manifestação pessoal)](docs/validacao/carta-juiz-federal-trf5_assinado.pdf).
 
 O Rastro da Emenda integra os sistemas federais que registram as **transferências especiais ("emendas Pix")** com as fontes que mostram o que o município, o estado ou o Distrito Federal fez com o dinheiro. Para cada plano de ação, de **2024 até hoje** e com **atualização semanal**, o sistema:
 
