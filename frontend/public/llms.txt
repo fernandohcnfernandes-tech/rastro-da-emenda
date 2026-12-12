@@ -14,11 +14,14 @@ Transferegov, Portal da Transparência, PNCP, diários oficiais via Querido Diá
 
 ## Limitações
 Cobertura incompleta, atrasos de publicação e erros de associação ou de IA podem afetar os resultados. Contratos e declarações não comprovam entrega física. O portal aponta evidências e indícios para apuração, nunca acusações. A contabilidade do SICONFI é agregada por ente; não identifica isoladamente a execução de cada emenda.
-Receber informações pelo WhatsApp e seguir parlamentares favoritos são itens de roadmap, ainda indisponíveis.
+
+## WhatsApp
+O Rastro está disponível no WhatsApp pelo número +55 12 95370-0096. Depois do consentimento, o cidadão pode acompanhar até três cidades e cinco parlamentares, consultar resumos e escolher entre avisos semanais ou somente novidades importantes. Os comandos MEUS DADOS e SAIR permitem conferir e apagar as informações guardadas. Avisos fora da janela de 24 horas dependem de modelo aprovado pela Meta.
 
 ## Páginas
 - [Início](https://rastrodaemenda.com.br/)
 - [Metodologia e fontes](https://rastrodaemenda.com.br/como-funciona)
+- [Use o WhatsApp](https://rastrodaemenda.com.br/whatsapp)
 - [Emendas](https://rastrodaemenda.com.br/emendas)
 - [Mapa](https://rastrodaemenda.com.br/mapa)
 - [Municípios](https://rastrodaemenda.com.br/municipios)

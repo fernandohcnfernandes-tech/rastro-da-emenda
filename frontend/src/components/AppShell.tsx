@@ -23,6 +23,7 @@ import { acessos } from "@/lib/acessos";
 
 import { BotaoVoltar } from "./BotaoVoltar";
 import { SeletorTema } from "./SeletorTema";
+import { IconeWhatsApp } from "./WhatsApp";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -48,7 +49,13 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { href: "/cobertura", rotulo: "Cobertura das fontes", icone: ShieldCheck },
     ],
   },
-  { titulo: "Sobre", itens: [{ href: "/como-funciona", rotulo: "Como funciona", icone: BookOpen }] },
+  {
+    titulo: "Sobre",
+    itens: [
+      { href: "/como-funciona", rotulo: "Como funciona", icone: BookOpen },
+      { href: "/whatsapp", rotulo: "Use o WhatsApp", icone: IconeWhatsApp },
+    ],
+  },
 ];
 
 const TITULOS: [RegExp, string][] = [
@@ -65,6 +72,7 @@ const TITULOS: [RegExp, string][] = [
   [/^\/alertas/, "Alertas"],
   [/^\/cobertura/, "Cobertura das fontes"],
   [/^\/como-funciona/, "Como funciona"],
+  [/^\/whatsapp/, "Use o WhatsApp"],
 ];
 
 const CHAVE = "rastro:menu-recolhido";

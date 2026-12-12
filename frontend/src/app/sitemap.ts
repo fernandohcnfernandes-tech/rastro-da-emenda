@@ -6,6 +6,7 @@ const SITE = "https://rastrodaemenda.com.br";
 const PAGINAS: { caminho: string; prioridade: number }[] = [
   { caminho: "/", prioridade: 1 },
   { caminho: "/como-funciona", prioridade: 0.9 },
+  { caminho: "/whatsapp", prioridade: 0.9 },
   { caminho: "/emendas", prioridade: 0.9 },
   { caminho: "/mapa", prioridade: 0.8 },
   { caminho: "/municipios", prioridade: 0.8 },

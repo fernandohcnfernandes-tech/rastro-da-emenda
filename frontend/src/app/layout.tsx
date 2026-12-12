@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Rodape } from "@/components/Rodape";
 import { SCRIPT_TEMA } from "@/components/SeletorTema";
+import { WidgetWhatsApp } from "@/components/WhatsApp";
 import { DESCRICAO, SITE, TITULO } from "@/lib/site";
 
 import "./globals.css";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         >
           {children}
         </AppShell>
+        <WidgetWhatsApp />
       </body>
     </html>
   );

@@ -280,13 +280,16 @@ export default function ComoFunciona() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-borda p-5" aria-labelledby="em-breve">
-        <h2 id="em-breve" className="text-xl font-semibold text-texto">
-          Em breve
+      <section className="rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 p-5" aria-labelledby="rastro-whatsapp">
+        <h2 id="rastro-whatsapp" className="text-xl font-semibold text-texto">
+          Rastro no WhatsApp
         </h2>
         <p className="mt-2 text-sm text-apoio">
-          No roadmap, ainda indisponíveis: receber no WhatsApp informações sobre como a sua cidade recebe emendas e seguir parlamentares
-          favoritos para acompanhar a atuação deles no município. Não há cadastro para esses recursos nesta versão.
+          O serviço já está disponível: acompanhe cidades e parlamentares, consulte resumos e escolha como receber novidades. Veja{" "}
+          <Link href="/whatsapp" className="font-semibold text-destaque hover:underline">
+            como usar o Rastro no WhatsApp
+          </Link>
+          .
         </p>
       </section>
 
