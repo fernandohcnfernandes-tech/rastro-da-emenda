@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ContadorAcessos } from "@/components/ContadorAcessos";
 import { CabecalhoPagina } from "@/components/ui";
 import { CORES, ROTULOS } from "@/lib/formato";
@@ -48,6 +50,37 @@ export default function ComoFunciona() {
           classificamos a execução num semáforo. Cobre municípios, estados e o Distrito Federal, e os dados são atualizados toda semana.
         </p>
       </header>
+
+      <section className="space-y-4" aria-labelledby="acesso-publico">
+        <h2 id="acesso-publico" className="text-xl font-semibold text-texto">
+          Acesso público e gratuito, da equipe QKV
+        </h2>
+        <p className="text-sm leading-relaxed text-apoio">
+          Um serviço de consulta para jornalistas, Tribunais de Contas (TCs), Ministérios Públicos (MPs), controladorias,
+          câmaras municipais e vereadores, ONGs e cidadãos. Sem monetização, planos ou preços. A equipe QKV não é órgão público.
+        </p>
+        <p className="text-sm leading-relaxed text-apoio">
+          Acompanhe transferências especiais (“emendas Pix”) desde 2024 para municípios, estados e Distrito Federal. O objetivo é
+          identificar onde há evidência documental de execução e onde o rastro público é insuficiente. Contratos e declarações não
+          comprovam a entrega física de uma obra, bem ou serviço.
+        </p>
+        <ol className="grid gap-4 md:grid-cols-3">
+          <li className="cartao p-5">
+            <h3 className="font-semibold text-texto">1. Localizar</h3>
+            <p className="mt-2 text-sm text-apoio">Busque a emenda, o município, o estado ou o parlamentar nas listas e no mapa.</p>
+          </li>
+          <li className="cartao p-5">
+            <h3 className="font-semibold text-texto">2. Conferir evidências e fontes</h3>
+            <p className="mt-2 text-sm text-apoio">Abra a ficha, leia a justificativa da cor e confira os documentos nas fontes oficiais.</p>
+          </li>
+          <li className="cartao p-5">
+            <h3 className="font-semibold text-texto">3. Compartilhar e apurar</h3>
+            <p className="mt-2 text-sm text-apoio">
+              Compartilhe o link da ficha e use as evidências para orientar perguntas e apuração. Indícios nunca são acusações.
+            </p>
+          </li>
+        </ol>
+      </section>
 
       <section className="rounded-xl border border-vermelho/40 bg-vermelho/10 p-4 text-sm text-vermelho-claro">
         <strong>Aviso importante:</strong> o sistema aponta <strong>indícios para apuração</strong>, nunca acusações. “Sem evidência encontrada
@@ -189,6 +222,72 @@ export default function ComoFunciona() {
           </li>
           <li>Dados pessoais: CPF de fornecedor pessoa física aparece mascarado e o nome é omitido.</li>
         </ul>
+      </section>
+
+      <section className="space-y-5" aria-labelledby="perguntas-frequentes">
+        <h2 id="perguntas-frequentes" className="text-xl font-semibold text-texto">
+          Perguntas frequentes
+        </h2>
+        <div className="space-y-2">
+          <h3 className="font-semibold text-texto">Qual é o escopo e o período?</h3>
+          <p className="text-sm leading-relaxed text-apoio">
+            Transferências especiais, conhecidas como emendas Pix, desde 2024, destinadas a municípios, estados e ao Distrito Federal. O
+            portal não cobre todas as modalidades de emendas parlamentares.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold text-texto">Como consultar uma emenda?</h3>
+          <p className="text-sm leading-relaxed text-apoio">
+            Acesse{" "}
+            <Link href="/emendas" className="text-destaque hover:underline">
+              Explorar emendas
+            </Link>{" "}
+            e use os filtros. Também é possível navegar por município, estado ou parlamentar. Na ficha estão pagamentos, evidências,
+            justificativas e links para as fontes.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold text-texto">O que significam as seis cores?</h3>
+          <p className="text-sm leading-relaxed text-apoio">
+            Verde: contrato compatível localizado. Amarelo: evidência parcial ou execução declarada pelo ente. Laranja: documento em
+            revisão. Vermelho: indício para apuração com sinal contrário à execução. Azul: sem evidência localizada e sem sinal contrário.
+            Cinza: dados insuficientes, prazo de referência ou verificação/execução em andamento. As condições e os limiares estão no
+            semáforo acima.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold text-texto">Qual é a diferença entre vermelho e azul?</h3>
+          <p className="text-sm leading-relaxed text-apoio">
+            Vermelho exige pagamento há mais de 180 dias, ausência de documento nas fontes consultadas e sinal contrário à execução:
+            contabilidade aplicável do SICONFI com menos de 30% dos recursos empenhados ou pré-empenhados, ou relatório de gestão final com
+            menos de 70% executado, conforme as regras do semáforo. Azul significa que não foi localizada evidência e não há sinal
+            contrário; pode haver fontes consultáveis ou nenhuma fonte cobrindo o ente. A ausência de documento, sozinha, não é indício de
+            problema.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-semibold text-texto">Quais são as fontes, a atualização e as limitações?</h3>
+          <p className="text-sm leading-relaxed text-apoio">
+            Usamos Transferegov, Portal da Transparência, PNCP, diários oficiais via Querido Diário, dados abertos de Tribunais de Contas,
+            SICONFI, IBGE, Câmara e Senado. A rotina de atualização é semanal; o rodapé informa a data disponível. Cobertura incompleta,
+            atrasos de publicação e erros de associação ou de IA podem afetar os resultados. O vínculo entre emenda e contrato é uma
+            evidência, não prova de entrega física. Confira a{" "}
+            <Link href="/cobertura" className="text-destaque hover:underline">
+              cobertura das fontes
+            </Link>{" "}
+            e os documentos oficiais antes de concluir.
+          </p>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-borda p-5" aria-labelledby="em-breve">
+        <h2 id="em-breve" className="text-xl font-semibold text-texto">
+          Em breve
+        </h2>
+        <p className="mt-2 text-sm text-apoio">
+          No roadmap, ainda indisponíveis: receber no WhatsApp informações sobre como a sua cidade recebe emendas e seguir parlamentares
+          favoritos para acompanhar a atuação deles no município. Não há cadastro para esses recursos nesta versão.
+        </p>
       </section>
 
       <ContadorAcessos comHoje={false} />
