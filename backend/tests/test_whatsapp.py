@@ -74,6 +74,13 @@ def test_mensagens_recebidas_ignora_status_e_le_botao() -> None:
     ]
 
 
+def test_saudacao_reconhece_cumprimento_e_mensagem_do_site() -> None:
+    for texto in ("Oi", "olá!", "Oi, tudo bem?", "Bom dia!!", "Olá! Quero usar o Rastro da Emenda no WhatsApp."):
+        assert agente._saudacao(agente.normalizar(texto)), texto
+    for texto in ("Oi, quantas emendas o senador X mandou para Natal?", "Natal/RN", "menu"):
+        assert not agente._saudacao(agente.normalizar(texto)), texto
+
+
 def test_normalizar_comandos() -> None:
     assert agente.normalizar("  não! ") == "NAO"
     assert agente.normalizar("Meus   dados") == "MEUS DADOS"

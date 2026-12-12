@@ -37,6 +37,7 @@ backend/                 Python 3.12 · FastAPI · SQLAlchemy core · psycopg 3 
   rastro/jobs/           carga_inicial (por fonte, retomável) · atualizacao_semanal
   rastro/agente/         assistente da ficha e consultor do portal (laço de ferramentas somente leitura sobre o banco)
   rastro/api/            endpoints REST, dossiê PDF, assistente e consultor
+  rastro/whatsapp/       Rastro no WhatsApp (Cloud API oficial da Meta): webhook com assinatura HMAC, agente com as ferramentas do consultor, avisos semanais e retenção mínima (LGPD)
   tests/                 pytest com fixtures reais gravadas (nenhum teste acessa a rede)
 frontend/                Next.js 16 (App Router, TypeScript, Tailwind): visão geral, mapa (municípios e estados), fichas com assistente, municípios, estados e DF, parlamentares, alertas, cobertura das fontes, Pergunte à IA
 docs/                    fontes de dados, regras e semáforo, decisões, relatórios, submissão e relatório final

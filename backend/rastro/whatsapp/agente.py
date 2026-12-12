@@ -257,6 +257,12 @@ def normalizar(texto: str) -> str:
     return " ".join(sem_acentos(texto).upper().strip(" .!?,;:\"'").split())
 
 
+def _saudacao(cmd: str) -> bool:
+    """Cumprimento solto ou a mensagem que o botão do site já deixa preenchida ("Olá! Quero usar o Rastro...")."""
+    sem_pontuacao = " ".join("".join(c if c.isalnum() else " " for c in cmd).split())
+    return sem_pontuacao in SAUDACOES or "QUERO USAR O RASTRO" in sem_pontuacao
+
+
 def _url() -> str:
     return config().url_site.rstrip("/")
 
@@ -543,7 +549,7 @@ def processar(conn: Connection, msg: Recebida, cliente=None) -> str | Resposta |
         {"t": tel},
     )
 
-    if cmd in SAUDACOES:
+    if _saudacao(cmd):
         _guardar(conn, tel, "usuario", msg.texto)
         _guardar(conn, tel, "assistente", SAUDACAO.texto)
         return SAUDACAO
