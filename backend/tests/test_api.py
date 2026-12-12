@@ -164,6 +164,8 @@ def test_ficha_com_linha_do_tempo_evidencia_e_cpf_mascarado(cliente) -> None:
     assert etapas[0] == "indicacao" and "pagamento" in etapas and etapas[-1] == "contrato"
     assert f["evidencias"][0]["url"].startswith("https://pncp.gov.br")
     assert "12345678901" not in json.dumps(f)
+    assert cliente.head("/emendas/1").status_code == 204
+    assert cliente.head("/emendas/999").status_code == 404
     assert cliente.get("/emendas/999").status_code == 404
 
 

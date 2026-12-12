@@ -93,6 +93,17 @@ def emenda(id_plano_acao: int, conn: Conexao) -> dict:
     return ficha
 
 
+@app.head("/emendas/{id_plano_acao}", status_code=204)
+def emenda_existe(id_plano_acao: int, conn: Conexao) -> Response:
+    existe = conn.execute(
+        text("SELECT 1 FROM plano_acao WHERE id_plano_acao = :id_plano_acao"),
+        {"id_plano_acao": id_plano_acao},
+    ).first()
+    if not existe:
+        raise HTTPException(404, "Plano de ação não encontrado")
+    return Response(status_code=204)
+
+
 @app.get("/emendas/{id_plano_acao}/dossie.pdf")
 def emenda_dossie(id_plano_acao: int, conn: Conexao) -> Response:
     """Dossiê comum: só banco e PDF, nunca chama a IA.

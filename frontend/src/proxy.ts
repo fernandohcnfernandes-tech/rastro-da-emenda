@@ -20,6 +20,7 @@ const LIMITES: Record<Tipo, number> = {
 const JANELA_MS = 60_000;
 const MAX_CHAVES = 50_000;
 const contagem = new Map<string, { inicio: number; n: number }>();
+const API = () => (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 function tipoDe(req: NextRequest): Tipo {
   return req.nextUrl.pathname.startsWith("/api/") ? "api" : "pagina";
@@ -33,7 +34,7 @@ function limpar(agora: number) {
   for (const [chave, v] of contagem) if (agora - v.inicio >= JANELA_MS) contagem.delete(chave);
 }
 
-export function proxy(req: NextRequest) {
+function limitar(req: NextRequest): NextResponse | null {
   const tipo = tipoDe(req);
   const chave = `${ipDe(req)}|${tipo}`;
   const agora = Date.now();
@@ -41,7 +42,7 @@ export function proxy(req: NextRequest) {
   const atual = contagem.get(chave);
   if (!atual || agora - atual.inicio >= JANELA_MS) {
     contagem.set(chave, { inicio: agora, n: 1 });
-    return NextResponse.next();
+    return null;
   }
   atual.n += 1;
   if (atual.n > LIMITES[tipo]) {
@@ -51,6 +52,29 @@ export function proxy(req: NextRequest) {
       headers: { "retry-after": String(espera), "content-type": "text/plain; charset=utf-8" },
     });
   }
+  return null;
+}
+
+function naoEncontrada(req: NextRequest): NextResponse {
+  return NextResponse.rewrite(new URL("/_not-found", req.url), { status: 404 });
+}
+
+export async function proxy(req: NextRequest) {
+  const bloqueio = limitar(req);
+  if (bloqueio) return bloqueio;
+
+  const detalhe = req.nextUrl.pathname.match(/^\/emendas\/([^/]+)$/);
+  if (detalhe) {
+    const id = detalhe[1];
+    if (!/^\d+$/.test(id)) return naoEncontrada(req);
+    try {
+      const resp = await fetch(`${API()}/emendas/${id}`, { method: "HEAD", cache: "no-store" });
+      if (resp.status === 404) return naoEncontrada(req);
+    } catch {
+      // Em indisponibilidade da API, a página mantém o tratamento de erro já existente.
+    }
+  }
+
   return NextResponse.next();
 }
 
