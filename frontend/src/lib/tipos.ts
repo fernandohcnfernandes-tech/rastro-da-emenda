@@ -167,7 +167,6 @@ export interface Resumo {
   entes: number;
   parlamentares: number;
   status: Partial<Record<Status, number>>;
-  percentual_com_evidencia: number | null;
   ranking_indicios: { codigo_ibge: string; municipio: string; uf: string; vermelhas: number; repassado_vermelho: number }[];
   por_uf: ({
     uf: string;

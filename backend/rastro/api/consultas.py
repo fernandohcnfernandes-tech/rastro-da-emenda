@@ -451,15 +451,9 @@ def resumo(conn: Connection) -> dict[str, Any]:
         " LEFT JOIN LATERAL (SELECT sum(valor) v FROM pagamento g WHERE g.id_plano_acao = p.id_plano_acao) pg ON true"
         " WHERE p.ano_plano_acao >= 2024 AND p.uf_beneficiario IS NOT NULL GROUP BY 1 ORDER BY 1",
     )
-    avaliadas_com_fonte = sum(status.get(s, 0) for s in ("verde", "amarelo", "vermelho"))
     return {
         **totais,
         "status": status,
-        "percentual_com_evidencia": round(
-            100 * (status.get("verde", 0) + status.get("amarelo", 0)) / avaliadas_com_fonte, 1
-        )
-        if avaliadas_com_fonte
-        else None,
         "ranking_indicios": ranking,
         "por_uf": por_uf,
         "atualizacao": ultima_atualizacao(conn),

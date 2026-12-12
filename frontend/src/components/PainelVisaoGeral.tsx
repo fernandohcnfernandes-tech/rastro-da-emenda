@@ -15,8 +15,6 @@ const MapaBrasil = dynamic(() => import("./MapaBrasil").then((m) => m.MapaBrasil
   loading: () => <p role="status" className="text-sm text-apoio">Carregando mapa…</p>,
 });
 
-const EVIDENCIA: Status[] = ["verde", "amarelo"];
-
 /** Cartões, semáforo e mapa compartilham o mesmo filtro: clicar num cartão ou na legenda filtra o mapa. */
 export function PainelVisaoGeral({ resumo: r, lateral }: { resumo: Resumo; lateral: React.ReactNode }) {
   const [filtro, setFiltro] = useState<Status[]>([]);
@@ -63,14 +61,14 @@ export function PainelVisaoGeral({ resumo: r, lateral }: { resumo: Resumo; later
           dica="Mostrar todas as emendas no mapa"
         />
         <Indicador
-          rotulo="Evidência ou execução declarada"
-          valor={r.percentual_com_evidencia === null ? "—" : `${r.percentual_com_evidencia.toLocaleString("pt-BR")}%`}
-          detalhe="entre as emendas com fonte verificável · clique para ver no mapa"
+          rotulo="Execução com evidência"
+          valor={numero(r.status.verde ?? 0)}
+          detalhe="contrato compatível localizado · clique para ver no mapa"
           icone={CheckCircle2}
           tom={CORES.verde}
-          aoClicar={() => filtrar(EVIDENCIA)}
-          ativo={igual(EVIDENCIA)}
-          dica="Destacar no mapa os municípios com evidência ou execução declarada (verde e amarelo)"
+          aoClicar={() => filtrar(["verde"])}
+          ativo={igual(["verde"])}
+          dica="Destacar no mapa os municípios com execução comprovada por evidência documental"
         />
         <Indicador
           rotulo="Indícios para apuração"
