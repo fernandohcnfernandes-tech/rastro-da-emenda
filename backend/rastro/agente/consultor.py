@@ -19,8 +19,8 @@ from rastro.config import config
 from rastro.log import log
 from rastro.motor.ia import _cache_gravar, _cache_ler
 
-VERSAO = "5"  # 2: fontes oficiais públicas. 3: relatório de gestão como execução declarada. 4: laranja.
-# 5: vermelho só com sinal contrário; contabilidade do SICONFI.
+VERSAO = "6"  # 2: fontes oficiais públicas. 3: relatório de gestão como execução declarada. 4: laranja.
+# 5: vermelho só com sinal contrário; contabilidade do SICONFI. 6: buscar_emendas soma o valor repassado.
 LIMITE_LISTA = 20
 
 SISTEMA = """Você é o consultor de dados do Rastro da Emenda ({site}), portal público que acompanha a execução das \
@@ -80,7 +80,7 @@ FERRAMENTAS = [
         "name": "buscar_emendas",
         "description": (
             "Lista emendas com filtros (UF, município, parlamentar, ano, status, alerta, esfera, texto) e devolve o "
-            "total, a contagem por status do recorte e até 20 itens ordenados."
+            "total, o valor repassado somado, a contagem por status do recorte e até 20 itens ordenados."
         ),
         "input_schema": {
             "type": "object",
@@ -236,8 +236,10 @@ def executar_ferramenta(conn: Connection, nome: str, entrada: dict[str, Any]) ->
         f = {k: entrada.get(k) for k in _FILTROS}
         limite = min(int(entrada.get("limite") or 10), LIMITE_LISTA)
         lista = consultas.listar_emendas(conn, 1, limite, entrada.get("ordem") or "repassado", **f)
+        soma = "SELECT coalesce(sum(pg.repassado), 0) " + consultas.BASE_EMENDAS
         return {
             "total": lista["total"],
+            "repassado_total": float(conn.execute(text(soma), consultas.filtros(**f)).scalar()),
             "por_status": consultas.resumo_status(conn, **f),
             "itens": _enxugar(lista["itens"], limite),
         }

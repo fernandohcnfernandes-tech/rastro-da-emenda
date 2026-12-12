@@ -175,6 +175,17 @@ def test_fluxo_consentimento_ferramentas_e_sair(banco) -> None:
         assert agente.executar_ferramenta(
             conn, "5584999990000", "acompanhar_parlamentar", {"nome_parlamentar": "Fulana de Tal"}
         )["ok"]
+        # pesquisa: "quantas emendas a Fulana mandou para Exemplo do Norte?" usa as ferramentas do consultor
+        nomes = {f["name"] for f in agente.FERRAMENTAS}
+        assert agente.PESQUISA <= nomes and len(nomes) == len(agente.FERRAMENTAS)
+        busca = agente.executar_ferramenta(
+            conn, "5584999990000", "buscar_emendas", {"parlamentar": "Fulana de Tal", "municipio": "2401859"}
+        )
+        assert busca["total"] >= 1 and busca["repassado_total"] > 0
+        ranking = agente.executar_ferramenta(
+            conn, "5584999990000", "ranking", {"agrupar_por": "municipio", "metrica": "emendas", "uf": "RN"}
+        )
+        assert ranking[0]["grupo"] == "Exemplo do Norte/RN"
 
     dados = _processar("meus dados", "m5")
     assert "Exemplo do Norte/RN" in dados and "Fulana de Tal" in dados

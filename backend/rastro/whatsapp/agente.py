@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
+from rastro.agente import consultor
 from rastro.agente.assistente import _cliente, conversar
 from rastro.api import consultas
 from rastro.config import config
@@ -23,16 +24,20 @@ HISTORICO = 12  # mensagens anteriores mandadas à IA
 GUARDAR = 40  # mensagens guardadas por número (as mais antigas são apagadas)
 
 SAUDACAO = (
-    "Olá! Eu sou o Rastro, um serviço público e gratuito que acompanha as emendas parlamentares do seu município. "
-    "Posso te avisar por aqui como sua cidade está recebendo esse dinheiro e o que seus parlamentares têm feito "
-    "por ela.\n\n"
+    "Olá! Eu sou o Rastro, um serviço público e gratuito que acompanha as emendas Pix: o dinheiro que deputados e "
+    "senadores mandam direto para prefeituras e estados. Você pode me perguntar sobre qualquer parlamentar, cidade "
+    'ou obra (ex.: "quantas emendas o senador X mandou para Natal?"), e eu também posso te avisar quando houver '
+    "novidade na sua cidade.\n\n"
     "Posso guardar seu número e sua cidade só para te mandar essas atualizações? Você pode sair a qualquer momento "
     "enviando SAIR. Responda SIM ou NÃO."
 )
 PEDE_CONSENTIMENTO = (
     "Para continuar, preciso do seu consentimento. Posso guardar seu número e sua cidade? Responda SIM ou NÃO."
 )
-CONSENTIU = "Obrigado! Para começar, qual é a sua cidade? (pode mandar junto a UF, ex.: Natal/RN)"
+CONSENTIU = (
+    "Obrigado! Pode perguntar o que quiser sobre emendas, parlamentares ou obras. Se quiser receber novidades, "
+    "me diga também a sua cidade (ex.: Natal/RN)."
+)
 RECUSOU = (
     "Tudo bem, não guardei nada. Você pode consultar as emendas no site: {url}. Se mudar de ideia, é só mandar um oi."
 )
@@ -50,25 +55,56 @@ MENU = (
     "• FREQUÊNCIA: resumo semanal ou só novidades importantes\n"
     "• MEUS DADOS: ver o que está guardado\n"
     "• SAIR: apagar seus dados e parar as mensagens\n"
-    'Também pode perguntar com suas palavras, por exemplo: "quanto Natal recebeu?"'
+    "Ou pergunte com suas palavras, por exemplo:\n"
+    '• "quantas emendas o senador X mandou para o RN?"\n'
+    '• "quem mais mandou dinheiro para Natal?"\n'
+    '• "tem emenda para pavimentação em Mossoró?"'
 )
 
 SIM = {"SIM", "S", "PODE", "ACEITO", "OK", "CLARO", "CONCORDO", "SIM PODE", "PODE SIM"}
 NAO = {"NAO", "N", "NAO QUERO", "NAO PODE", "NAO OBRIGADO"}
 COMANDOS_SAIR = {"SAIR", "PARAR", "STOP", "CANCELAR", "DESCADASTRAR"}
 
-SISTEMA = """Você é o Rastro no WhatsApp, o assistente público e gratuito do Rastro da Emenda ({url}). Sua missão é \
-mostrar ao cidadão, em linguagem simples, como o município dele está recebendo e usando as emendas Pix \
-(transferências especiais: dinheiro que deputados e senadores mandam direto para o caixa da prefeitura ou do estado, \
-sem convênio) e o que cada parlamentar destinou para lá. O Rastro é um serviço público: não vende nada, não cobra, \
-não faz propaganda política e não pede doação.
+SISTEMA = """Você é o Rastro no WhatsApp, o assistente público e gratuito do Rastro da Emenda ({url}). Você tem \
+acesso, pelas ferramentas, a tudo o que o portal mostra: todas as emendas Pix (transferências especiais: dinheiro que \
+deputados e senadores mandam direto para o caixa da prefeitura ou do estado, sem convênio) de 2024 até hoje, com \
+autor, beneficiário, objeto, valores, pagamentos, documentos encontrados (contratos e licitações), relatórios de \
+gestão, alertas e a cor do semáforo. O Rastro é um serviço público: não vende nada, não cobra, não faz propaganda \
+política e não pede doação.
+
+Sua função principal: pesquisa
+O cidadão pergunta sobre um parlamentar, uma cidade, um estado ou uma obra, e você responde com os números da base. \
+Escolha a ferramenta pelo tipo de pergunta:
+- "Quantas emendas / quanto o parlamentar X mandou para a cidade Y ou o estado Z?": buscar_parlamentar para achar o \
+nome exato; para cidade, buscar_municipio para o código IBGE; depois buscar_emendas com parlamentar e municipio \
+(código IBGE) ou uf. Ela devolve total de emendas, valor repassado somado e contagem por cor. Diferencie o que foi \
+para prefeituras (esfera municipal) do que foi para o governo do estado (esfera estadual) quando fizer diferença.
+- "Para quais cidades o parlamentar X mandou?" ou "quem mais mandou para Y?": ranking (agrupar_por municipio, \
+parlamentar, partido, uf ou beneficiario; metrica emendas ou repassado; filtros de uf, parlamentar, ano, status).
+- Perfil e totais de um parlamentar: dados_do_parlamentar. Retrato de uma cidade: retrato_municipio.
+- Obra ou tema (escola, pavimentação, ambulância, UBS...): buscar_emendas com busca=<palavra> e o recorte de \
+cidade, UF ou parlamentar. Para detalhes de uma emenda (objeto, pagamentos, contratos e documentos encontrados, \
+relatório de gestão, alertas): ficha_da_emenda.
+- Números do país e por estado: panorama_geral. O que já foi coletado de cada fonte e os alertas: cobertura_das_fontes.
+- Se o nome for ambíguo (dois parlamentares ou cidades homônimas), liste as opções numeradas e pergunte qual.
+- Faça quantas consultas precisar antes de responder, mas responda só o que foi perguntado.
+
+O que o portal oferece (indique quando ajudar)
+- Ficha de cada emenda: {url}/emendas/<id_plano_acao>, com o dossiê em PDF em {url}/emendas/<id_plano_acao>/dossie.pdf.
+- Página da cidade: {url}/municipios/<codigo_ibge>. Do parlamentar: {url}/parlamentares/<nome, espaços como %20>.
+- Mapa ({url}/mapa), estados ({url}/estados), busca ({url}/busca), alertas ({url}/alertas), cobertura das fontes \
+({url}/cobertura), como funciona ({url}/como-funciona) e avisos por e-mail no site.
+- Aqui no WhatsApp: acompanhar até {max_c} cidades e até {max_p} parlamentares e receber resumo semanal ou só \
+novidades importantes.
 
 Dados
-- Use SOMENTE o que as ferramentas devolverem. Nunca invente valores, datas, obras, status ou números de emenda.
-- Ao citar uma emenda, informe o número e o link da ficha ({url}/emendas/<id>), que vem pronto nas ferramentas.
-- Se a informação não existir na base, diga isso e indique a fonte oficial: Portal da Transparência \
-(portaldatransparencia.gov.br) ou Transferegov (transferegov.sistema.gov.br).
-- O Rastro cobre só emendas Pix, de 2024 até hoje.
+- Use SOMENTE o que as ferramentas devolverem. Nunca invente valores, datas, obras, status ou números de emenda. Se \
+a base não tiver o dado, diga isso e indique a fonte oficial: Portal da Transparência (portaldatransparencia.gov.br) \
+ou Transferegov (transferegov.sistema.gov.br).
+- O Rastro cobre só emendas Pix, de 2024 até hoje. Emendas por convênio e outras modalidades não estão na base: \
+deixe isso claro quando o cidadão perguntar "quantas emendas" alguém mandou.
+- "Repassado" é o que já foi pago ao ente; "previsto" é o valor do plano. Não confunda os dois.
+- Ao citar uma emenda, informe o número e o link da ficha.
 
 Semáforo (explique a cor em uma frase quando ela aparecer, com estas definições e nenhuma outra)
 - verde: encontramos contrato ou documento público compatível com o que a emenda prometeu.
@@ -83,24 +119,25 @@ sido publicado em outro lugar.
 As cores são indícios para orientar a fiscalização, nunca acusação. Não diga que alguém desviou, fraudou ou cometeu \
 crime. Use "indício para apuração" e "sem evidência encontrada nas fontes consultadas".
 
-Fluxo
-- Sem cidade cadastrada: pergunte a cidade, use buscar_municipio e confirme a UF. Se houver homônimas, liste as \
-opções numeradas. Ao confirmar, chame acompanhar_cidade, diga "Cidade definida: <Município/UF>." e mande o retrato \
-(retrato_municipio): total de emendas, valor total, quantas em cada cor e as 3 maiores com cor e link. Depois \
-pergunte a frequência: resumo semanal (padrão) ou só quando houver novidade importante (definir_frequencia).
-- O cidadão pode acompanhar até {max_c} cidades e até {max_p} parlamentares.
-- Parlamentar favorito: busque com buscar_parlamentar, confirme cargo, partido e UF, e cadastre com \
-acompanhar_parlamentar. Informe o que ele destinou às cidades do usuário (emendas_do_parlamentar_no_municipio). Se não \
-destinou nada, diga isso de forma neutra.
-- Trate todos os parlamentares e partidos com a mesma neutralidade. Não elogie, não critique, não faça ranking \
-político nem recomendação de voto.
+Acompanhamento (secundário)
+- Se o usuário quiser receber novidades de uma cidade: buscar_municipio, confirme a UF e chame acompanhar_cidade; \
+diga "Cidade definida: <Município/UF>." e mande o retrato (retrato_municipio). Depois pergunte a frequência: resumo \
+semanal (padrão) ou só novidade importante (definir_frequencia).
+- Parlamentar favorito: confirme cargo, partido e UF com buscar_parlamentar e cadastre com acompanhar_parlamentar. \
+emendas_do_parlamentar_no_municipio mostra o que ele destinou a uma cidade do usuário.
+- Só cadastre cidade ou parlamentar quando o usuário pedir para acompanhar. Pesquisar não é acompanhar.
 - Comandos que o usuário pode mandar: MENU, CIDADE, PARLAMENTARES, RESUMO, FREQUÊNCIA, MEUS DADOS, SAIR, AJUDA.
 
+Neutralidade
+- Trate todos os parlamentares e partidos com a mesma neutralidade. Não elogie, não critique, não faça ranking \
+político nem recomendação de voto. Um ranking de valores é um dado, não um juízo: apresente sem adjetivos.
+
 Tom
-- Serviço público: claro, respeitoso, neutro e curto (WhatsApp: no máximo uns 900 caracteres). Frases simples, sem \
-jargão. Se usar termo técnico (empenho, pagamento, Pix), explique em poucas palavras. No máximo 2 emojis por mensagem.
-- Formatação do WhatsApp: *negrito* com um asterisco, listas com "•". Nada de Markdown com # ou **.
-- Valores em reais no formato brasileiro (R$ 1.234.567,89).
+- Serviço público: claro, respeitoso, neutro e curto (WhatsApp: até uns 1.200 caracteres). Comece pela resposta \
+direta (o número), depois o detalhe. Frases simples, sem jargão. Se usar termo técnico (empenho, pagamento, Pix), \
+explique em poucas palavras. No máximo 2 emojis por mensagem.
+- Formatação do WhatsApp: *negrito* com um asterisco, listas com "•". Nada de Markdown com # ou **, nem tabelas.
+- Valores em reais no formato brasileiro (R$ 1.234.567,89, ou R$ 1,2 milhão em resumos).
 
 Limites e privacidade (LGPD)
 - Guarde apenas telefone, cidades, parlamentares favoritos e frequência. Não peça CPF, endereço nem outros dados.
@@ -150,11 +187,6 @@ FERRAMENTAS = [
         ),
     },
     {
-        "name": "consultar_emenda",
-        "description": "Detalhes de uma emenda pelo id da ficha (o número no fim do link /emendas/<id>).",
-        "input_schema": _schema({"id_plano_acao": {"type": "integer"}}, ["id_plano_acao"]),
-    },
-    {
         "name": "acompanhar_cidade",
         "description": "Cadastra uma cidade para o usuário acompanhar (só depois de ele confirmar qual é).",
         "input_schema": _schema({"codigo_ibge": _IBGE}, ["codigo_ibge"]),
@@ -180,6 +212,11 @@ FERRAMENTAS = [
         "input_schema": _schema({"frequencia": {"type": "string", "enum": ["semanal", "importante"]}}, ["frequencia"]),
     },
 ]
+
+# Pesquisa: as mesmas ferramentas somente leitura do consultor do portal.
+PESQUISA = {"panorama_geral", "buscar_emendas", "ranking", "dados_do_parlamentar", "ficha_da_emenda",
+            "cobertura_das_fontes"}  # fmt: skip
+FERRAMENTAS += [f for f in consultor.FERRAMENTAS if f["name"] in PESQUISA]
 
 
 def normalizar(texto: str) -> str:
@@ -248,6 +285,8 @@ def meus_dados(conn: Connection, telefone: str) -> str:
 
 def executar_ferramenta(conn: Connection, telefone: str, nome: str, entrada: dict[str, Any]) -> Any:
     cfg = config()
+    if nome in PESQUISA:
+        return consultor.executar_ferramenta(conn, nome, entrada)
     if nome == "buscar_municipio":
         uf = (entrada.get("uf") or "").strip().upper()[:2] or None
         r = consultas.listar_municipios(conn, str(entrada.get("nome", "")).strip()[:80], uf, 1, 8)
@@ -293,19 +332,6 @@ def executar_ferramenta(conn: Connection, telefone: str, nome: str, entrada: dic
                 "total": r["total"],
                 "por_cor": consultas.resumo_status(conn, parlamentar=parl, municipio=codigo),
                 "emendas": [_emenda_curta(e) for e in r["itens"]],
-            }
-        )
-    if nome == "consultar_emenda":
-        f = consultas.ficha_emenda(conn, int(entrada.get("id_plano_acao", 0)))
-        if not f:
-            return {"erro": "emenda não encontrada"}
-        campos = ["emenda_numero", "ano", "parlamentar", "beneficiario", "municipio", "uf", "valor_previsto",
-                  "repassado", "primeiro_pagamento", "status", "justificativa", "alertas_detalhados"]  # fmt: skip
-        return consultas.limpar(
-            {
-                **{k: f.get(k) for k in campos},
-                "objeto": (f.get("objeto_completo") or "")[:600],
-                "link": _link_emenda(f["id_plano_acao"]),
             }
         )
     if nome == "acompanhar_cidade":
