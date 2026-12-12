@@ -202,6 +202,16 @@ def test_a7() -> None:
     assert not regras.a7_valor_desproporcional(dados(correspondencias=[corr(valor=None)]))
 
 
+def test_mesmo_contrato_em_duas_fontes_conta_uma_vez() -> None:
+    """Florânia/RN (ficha 80874): o contrato saiu no PNCP e no TCE-RN; somado duas vezes, virava 197% e disparava A7."""
+    pncp = corr(id_evidencia=1, fonte="pncp_contrato")
+    tce = corr(id_evidencia=2, fonte="tce_contrato")
+    assert regras.valor_contratado([pncp, tce]) == D("380000")
+    assert not regras.a7_valor_desproporcional(dados(correspondencias=[pncp, tce]))
+    # dois contratos de mesmo valor na mesma fonte continuam sendo dois
+    assert regras.valor_contratado([pncp, corr(id_evidencia=3), tce]) == D("760000")
+
+
 def test_aplicar_regras_e_descricoes() -> None:
     d = dados(relatorios=[], valor_custeio=D("500000"), valor_investimento=D("500000"), plano_generico=True)
     assert regras.aplicar_regras(d) == ["A1", "A2", "A3", "A4"]

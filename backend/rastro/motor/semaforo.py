@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from rastro.motor.regras import DESCRICAO, EXECUCAO_DECLARADA_MINIMA, DadosEmenda, aplicar_regras
+from rastro.motor.regras import DESCRICAO, EXECUCAO_DECLARADA_MINIMA, DadosEmenda, aplicar_regras, valor_contratado
 
 STATUS = ("verde", "amarelo", "laranja", "vermelho", "azul", "cinza")
 COBERTURA_VERDE = Decimal("0.70")  # contratos compatíveis cobrindo ≥ 70% do repassado → verde
@@ -30,8 +30,8 @@ def classificar(d: DadosEmenda) -> tuple[str, str]:
     contratos = [c for c in validas if c.eh_contrato]
     nota = _nota_declarada(d) + _nota_contabil(d)
     if contratos:
-        com_valor = [c.valor for c in contratos if c.valor]
-        cobertura = (sum(com_valor) / d.valor_repassado) if (com_valor and d.valor_repassado) else None
+        total = valor_contratado(contratos)  # o mesmo contrato no PNCP e no Tribunal de Contas conta uma vez
+        cobertura = (total / d.valor_repassado) if (total and d.valor_repassado) else None
         melhor = max(contratos, key=lambda c: c.confianca)
         if cobertura is None or cobertura >= COBERTURA_VERDE:
             texto = (
@@ -41,7 +41,7 @@ def classificar(d: DadosEmenda) -> tuple[str, str]:
             texto += f"; contratos somam {cobertura:.0%} do repassado)." if cobertura is not None else ")."
             return "verde", texto + nota
         return "amarelo", (
-            f"Evidência parcial: contrato(s) compatível(is) somam {_brl(sum(com_valor))}, "
+            f"Evidência parcial: contrato(s) compatível(is) somam {_brl(total)}, "
             f"{cobertura:.0%} do valor repassado ({_brl(d.valor_repassado)})." + nota
         )
     if validas:

@@ -235,13 +235,27 @@ def a6_contratacao_direta(d: DadosEmenda) -> bool:
     return any(c.eh_contratacao_direta for c in d.evidencias_validas)
 
 
+def valor_contratado(contratos: list[Correspondencia]) -> Decimal:
+    """Soma os contratos sem contar duas vezes o mesmo contrato publicado em duas fontes (PNCP e Tribunal de Contas).
+
+    Valores iguais vindos de fontes diferentes são tratados como o mesmo contrato; dentro de uma fonte, contratos
+    de mesmo valor continuam distintos. Para cada valor, vale a fonte que tem mais contratos com ele.
+    """
+    por_valor: dict[Decimal, dict[str, int]] = {}
+    for c in contratos:
+        if c.valor:
+            fontes = por_valor.setdefault(c.valor, {})
+            fontes[c.fonte] = fontes.get(c.fonte, 0) + 1
+    return sum((valor * max(fontes.values()) for valor, fontes in por_valor.items()), Decimal(0))
+
+
 def a7_valor_desproporcional(d: DadosEmenda, faixa: tuple[float, float] = FAIXA_A7) -> bool:
     if not d.valor_repassado:
         return False
     contratos = [c for c in d.evidencias_validas if c.eh_contrato and c.valor]
     if not contratos:
         return False
-    razao = float(sum(c.valor for c in contratos) / d.valor_repassado)
+    razao = float(valor_contratado(contratos) / d.valor_repassado)
     return not (faixa[0] <= razao <= faixa[1])
 
 
