@@ -13,6 +13,7 @@ const PAGINAS: { caminho: string; prioridade: number }[] = [
   { caminho: "/parlamentares", prioridade: 0.8 },
   { caminho: "/alertas", prioridade: 0.6 },
   { caminho: "/assistente", prioridade: 0.6 },
+  { caminho: "/cobertura", prioridade: 0.6 },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

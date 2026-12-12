@@ -1,0 +1,29 @@
+# Rastro da Emenda
+
+> Serviço público e gratuito da equipe QKV, sem monetização, planos ou preços. A equipe não é órgão público.
+
+## Escopo
+Transferências especiais (emendas Pix) desde 2024 para municípios, estados e Distrito Federal. Não cobre todas as modalidades de emendas parlamentares.
+
+## Metodologia
+Cruza CNPJ, objeto, valor e data para localizar documentos compatíveis. O semáforo distingue contrato localizado (verde), evidência parcial ou execução declarada (amarelo), revisão (laranja), indício com sinal contrário à execução (vermelho), ausência de evidência localizada sem sinal contrário (azul) e dados insuficientes, prazo ou verificação/execução em andamento (cinza).
+Vermelho exige, conforme as regras do semáforo, pagamento há mais de 180 dias, ausência de documento e sinal contrário na contabilidade aplicável do SICONFI ou no relatório de gestão final. Ausência de documento sozinha não é indício de problema. Azul pode ocorrer com ou sem fonte disponível.
+
+## Fontes e atualização
+Transferegov, Portal da Transparência, PNCP, diários oficiais via Querido Diário, dados abertos de Tribunais de Contas, SICONFI, IBGE, Câmara dos Deputados e Senado Federal. Rotina de atualização semanal; a data disponível aparece no rodapé. As fichas permitem conferir os documentos nas fontes oficiais.
+
+## Limitações
+Cobertura incompleta, atrasos de publicação e erros de associação ou de IA podem afetar os resultados. Contratos e declarações não comprovam entrega física. O portal aponta evidências e indícios para apuração, nunca acusações. A contabilidade do SICONFI é agregada por ente; não identifica isoladamente a execução de cada emenda.
+Receber informações pelo WhatsApp e seguir parlamentares favoritos são itens de roadmap, ainda indisponíveis.
+
+## Páginas
+- [Início](https://rastrodaemenda.com.br/)
+- [Metodologia e fontes](https://rastrodaemenda.com.br/como-funciona)
+- [Emendas](https://rastrodaemenda.com.br/emendas)
+- [Mapa](https://rastrodaemenda.com.br/mapa)
+- [Municípios](https://rastrodaemenda.com.br/municipios)
+- [Estados e DF](https://rastrodaemenda.com.br/estados)
+- [Parlamentares](https://rastrodaemenda.com.br/parlamentares)
+- [Alertas](https://rastrodaemenda.com.br/alertas)
+- [Assistente](https://rastrodaemenda.com.br/assistente)
+- [Cobertura](https://rastrodaemenda.com.br/cobertura)

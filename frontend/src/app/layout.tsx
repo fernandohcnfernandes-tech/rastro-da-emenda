@@ -5,17 +5,27 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Rodape } from "@/components/Rodape";
 import { SCRIPT_TEMA } from "@/components/SeletorTema";
+import { DESCRICAO, SITE, TITULO } from "@/lib/site";
 
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: {
-    default: "Rastro da Emenda · para onde foi a emenda Pix da sua cidade",
+    default: TITULO,
     template: "%s · Rastro da Emenda",
   },
-  description: "Segue cada real da emenda parlamentar até o contrato no município — e avisa quando o rastro some.",
+  description: DESCRICAO,
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Rastro da Emenda",
+    title: TITULO,
+    description: DESCRICAO,
+  },
+  twitter: { card: "summary", title: TITULO, description: DESCRICAO },
   icons: { icon: "/marca/qkvworks-simbolo.svg" },
 };
 
