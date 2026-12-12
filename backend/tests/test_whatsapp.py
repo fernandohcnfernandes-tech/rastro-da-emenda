@@ -59,12 +59,17 @@ def test_mensagens_recebidas_ignora_status_e_le_botao() -> None:
     p = _payload("  Oi ")
     p["entry"][0]["changes"].append({"value": {"statuses": [{"id": "x", "status": "delivered"}]}})
     p["entry"][0]["changes"][0]["value"]["messages"].append(
-        {"id": "wamid.2", "from": "55", "type": "interactive", "interactive": {"button_reply": {"title": "Sim"}}}
+        {
+            "id": "wamid.2",
+            "from": "55",
+            "type": "interactive",
+            "interactive": {"button_reply": {"id": "consentir", "title": "Sim"}},
+        }
     )
     p["entry"][0]["changes"][0]["value"]["messages"].append({"id": "wamid.3", "from": "55", "type": "audio"})
     assert meta.mensagens_recebidas(p) == [
         meta.Recebida("wamid.1", "5584999990000", "Oi"),
-        meta.Recebida("wamid.2", "55", "Sim"),
+        meta.Recebida("wamid.2", "55", "Sim", "consentir"),
         meta.Recebida("wamid.3", "55", ""),
     ]
 
@@ -142,9 +147,9 @@ class _ClienteFalso:
         )
 
 
-def _processar(texto: str, id_msg: str, cliente=None) -> str | None:
+def _processar(texto: str, id_msg: str, cliente=None, botao: str = ""):
     with conexao.transacao() as conn:
-        return agente.processar(conn, meta.Recebida(id_msg, "5584999990000", texto), cliente)
+        return agente.processar(conn, meta.Recebida(id_msg, "5584999990000", texto, botao), cliente)
 
 
 def _contar(tabela: str) -> int:
@@ -153,10 +158,12 @@ def _contar(tabela: str) -> int:
 
 
 def test_fluxo_consentimento_ferramentas_e_sair(banco) -> None:
-    assert _processar("oi", "m1") == agente.SAUDACAO
+    boas_vindas = _processar("Olá!", "m1")
+    assert boas_vindas == agente.SAUDACAO and len(boas_vindas.botoes) == 3
+    assert all(len(t) <= 20 for _, t in boas_vindas.botoes) and len(boas_vindas.texto) <= 1024
     assert _processar("oi", "m1") is None  # reenvio da Meta: ignorado
-    assert _processar("talvez", "m2") == agente.PEDE_CONSENTIMENTO
-    assert _processar("Sim!", "m3") == agente.CONSENTIU
+    assert _processar("Buscar obra", "m2", botao="pesquisar_obra") == agente.PEDIDOS["pesquisar_obra"]
+    assert _contar("wa_contato") == 1 and _contar("wa_mensagem") == 4  # pesquisa sem cadastro de avisos
 
     cliente = _ClienteFalso()
     assert _processar("Exemplo do Norte", "m4", cliente) == "Achei Exemplo do Norte/RN."
@@ -164,7 +171,11 @@ def test_fluxo_consentimento_ferramentas_e_sair(banco) -> None:
     assert "2401859" in resultado  # a ferramenta leu o banco do Rastro
     assert "5584999990000" not in json.dumps(cliente.chamadas[0]["messages"], default=str)  # telefone não vai para a IA
 
-    with conexao.transacao() as conn:
+    with conexao.transacao() as conn:  # acompanhar exige autorização
+        assert agente.executar_ferramenta(conn, "5584999990000", "acompanhar_cidade", {"codigo_ibge": "2401859"}) == {
+            "erro": agente.SEM_CONSENTIMENTO
+        }
+        conn.execute(text("UPDATE wa_contato SET consentiu_em = now()"))
         assert agente.executar_ferramenta(conn, "5584999990000", "acompanhar_cidade", {"codigo_ibge": "2401859"})["ok"]
         retrato = agente.executar_ferramenta(conn, "5584999990000", "retrato_municipio", {"codigo_ibge": "2401859"})
         assert retrato["total_emendas"] == 2 and retrato["emendas_por_cor"] == {"verde": 1, "vermelho": 1}
@@ -189,24 +200,28 @@ def test_fluxo_consentimento_ferramentas_e_sair(banco) -> None:
 
     dados = _processar("meus dados", "m5")
     assert "Exemplo do Norte/RN" in dados and "Fulana de Tal" in dados
-    assert _contar("wa_mensagem") == 2
+    assert _contar("wa_mensagem") == 6
 
     assert _processar("SAIR", "m6") == agente.SAIU
     assert (_contar("wa_contato"), _contar("wa_cidade"), _contar("wa_parlamentar"), _contar("wa_mensagem")) == (0,) * 4
 
 
-def test_recusa_nao_guarda_nada(banco) -> None:
+def test_pedido_de_autorizacao_com_botoes(banco) -> None:
+    tel = "5511000000000"
     with conexao.transacao() as conn:
-        assert agente.processar(conn, meta.Recebida("r1", "5511000000000", "olá"), None) == agente.SAUDACAO
-        assert agente.processar(conn, meta.Recebida("r2", "5511000000000", "não"), None).startswith("Tudo bem")
-        assert conn.execute(text("SELECT count(*) FROM wa_contato WHERE telefone = '5511000000000'")).scalar_one() == 0
+        agente.processar(conn, meta.Recebida("r1", tel, "oi"), None)
+        agente._guardar(conn, tel, "assistente", agente.PEDE_CONSENTIMENTO.texto)  # como a IA faria ao acompanhar
+        assert agente.processar(conn, meta.Recebida("r2", tel, "não"), None) == agente.RECUSOU
+        assert not agente._consentiu(conn, tel)
+        assert agente.processar(conn, meta.Recebida("r3", tel, "Sim, pode guardar", "consentir"), None)
+        assert agente._consentiu(conn, tel)
 
 
 def test_webhook_verificacao_e_assinatura(banco, monkeypatch) -> None:
     from rastro.api.main import app
 
-    enviados: list[tuple[str, str]] = []
-    monkeypatch.setattr(meta, "enviar_texto", lambda t, x: enviados.append((t, x)) or True)
+    enviados: list[dict] = []
+    monkeypatch.setattr(meta, "_postar", lambda corpo: enviados.append(corpo) or True)
     cli = TestClient(app)
     ok = cli.get(
         "/whatsapp/webhook",
@@ -219,4 +234,7 @@ def test_webhook_verificacao_e_assinatura(banco, monkeypatch) -> None:
     assert cli.post("/whatsapp/webhook", content=corpo, headers={"x-hub-signature-256": "sha256=0"}).status_code == 401
     r = cli.post("/whatsapp/webhook", content=corpo, headers={"x-hub-signature-256": _assinar(corpo)})
     assert r.status_code == 200
-    assert enviados == [("5521000000000", agente.SAUDACAO)]  # tarefa em segundo plano roda ao fim da resposta
+    assert len(enviados) == 1  # tarefa em segundo plano roda ao fim da resposta
+    assert enviados[0]["to"] == "5521000000000" and enviados[0]["type"] == "interactive"
+    botoes = enviados[0]["interactive"]["action"]["buttons"]
+    assert [b["reply"]["id"] for b in botoes] == ["pesquisar_emenda", "pesquisar_parlamentar", "pesquisar_obra"]

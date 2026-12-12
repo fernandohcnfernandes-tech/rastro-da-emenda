@@ -1,6 +1,8 @@
 """Conversa do "Rastro no WhatsApp".
 
-Consentimento e os comandos SAIR, MEUS DADOS e MENU/AJUDA são tratados sem IA (resposta previsível e LGPD).
+Saudação com botões, botões de pesquisa, consentimento e os comandos SAIR, MEUS DADOS e MENU/AJUDA são tratados
+sem IA (resposta previsível e LGPD). O consentimento só é pedido quando o cidadão quer acompanhar cidade ou
+parlamentar (receber avisos); pesquisar não exige cadastro.
 O resto vai para o mesmo laço de ferramentas do assistente da ficha (`assistente.conversar`), com ferramentas que
 leem o banco do Rastro e gravam só as preferências do próprio número.
 """
@@ -18,29 +20,53 @@ from rastro.api import consultas
 from rastro.config import config
 from rastro.log import log
 from rastro.util import sem_acentos
-from rastro.whatsapp.meta import Recebida, final_telefone
+from rastro.whatsapp.meta import Recebida, Resposta, final_telefone
 
 HISTORICO = 12  # mensagens anteriores mandadas à IA
 GUARDAR = 40  # mensagens guardadas por número (as mais antigas são apagadas)
 
-SAUDACAO = (
-    "Olá! Eu sou o Rastro, um serviço público e gratuito que acompanha as emendas Pix: o dinheiro que deputados e "
-    "senadores mandam direto para prefeituras e estados. Você pode me perguntar sobre qualquer parlamentar, cidade "
-    'ou obra (ex.: "quantas emendas o senador X mandou para Natal?"), e eu também posso te avisar quando houver '
-    "novidade na sua cidade.\n\n"
-    "Posso guardar seu número e sua cidade só para te mandar essas atualizações? Você pode sair a qualquer momento "
-    "enviando SAIR. Responda SIM ou NÃO."
+BOTOES = (
+    ("pesquisar_emenda", "Buscar emenda"),
+    ("pesquisar_parlamentar", "Buscar parlamentar"),
+    ("pesquisar_obra", "Buscar obra"),
 )
-PEDE_CONSENTIMENTO = (
-    "Para continuar, preciso do seu consentimento. Posso guardar seu número e sua cidade? Responda SIM ou NÃO."
+RODAPE = "Guardo só seu número e a conversa. SAIR apaga."
+SAUDACAO = Resposta(
+    "Olá! 👋 Eu sou o *Rastro*, assistente público e gratuito do Rastro da Emenda. Acompanho as emendas Pix: o "
+    "dinheiro que deputados e senadores mandam direto para prefeituras e estados.\n\n"
+    "Posso te ajudar a:\n"
+    "• consultar uma emenda: valor, pagamentos, contratos e situação\n"
+    "• ver quanto um parlamentar mandou e para onde\n"
+    "• achar obras e compras por tema e cidade (escola, pavimentação, ambulância...)\n"
+    "• acompanhar sua cidade e receber novidades\n\n"
+    'Escolha uma opção abaixo ou pergunte do seu jeito, por exemplo: "quantas emendas o senador X mandou para Natal?"',
+    BOTOES,
+    RODAPE,
 )
-CONSENTIU = (
-    "Obrigado! Pode perguntar o que quiser sobre emendas, parlamentares ou obras. Se quiser receber novidades, "
-    "me diga também a sua cidade (ex.: Natal/RN)."
+PEDIDOS = {
+    "pesquisar_emenda": (
+        "Me envie o número da emenda (ex.: 202541420005) ou o link da ficha no site. Se não souber o número, "
+        "diga a cidade, o parlamentar e o assunto que eu procuro para você."
+    ),
+    "pesquisar_parlamentar": (
+        "Qual deputado(a) ou senador(a)? Mande o nome e, se quiser, a cidade ou o estado "
+        '(ex.: "Styvenson Valentim em Natal").'
+    ),
+    "pesquisar_obra": (
+        'Qual obra ou tema você procura, e onde? (ex.: "pavimentação em Mossoró", "ambulância no RN", '
+        '"escola em Natal")'
+    ),
+}
+SAUDACOES = {"OI", "OIE", "OII", "OLA", "OLAR", "OI TUDO BEM", "OLA TUDO BEM", "OI BOM DIA", "OI BOA TARDE",
+             "OI BOA NOITE", "OLA BOM DIA", "OLA BOA TARDE", "OLA BOA NOITE", "BOM DIA", "BOA TARDE", "BOA NOITE",
+             "E AI", "EAI", "HELLO", "HI", "INICIO", "COMECAR", "OI RASTRO", "OLA RASTRO"}  # fmt: skip
+PEDE_CONSENTIMENTO = Resposta(
+    "Para te mandar novidades, preciso guardar seu número, as cidades e os parlamentares que você escolher (nada "
+    "além disso). Você pode apagar tudo quando quiser enviando SAIR. Posso guardar?",
+    (("consentir", "Sim, pode guardar"), ("recusar", "Não, obrigado")),
 )
-RECUSOU = (
-    "Tudo bem, não guardei nada. Você pode consultar as emendas no site: {url}. Se mudar de ideia, é só mandar um oi."
-)
+CONSENTIU = "Obrigado! Autorização registrada."
+RECUSOU = "Tudo bem, não cadastrei nada para avisos. Você pode continuar pesquisando à vontade."
 SAIU = "Pronto: seus dados foram apagados e você não vai receber mais mensagens. Obrigado por acompanhar o Rastro!"
 SO_TEXTO = "Por enquanto eu só entendo mensagens de texto. Pode escrever sua pergunta?"
 INDISPONIVEL = (
@@ -86,6 +112,8 @@ parlamentar, partido, uf ou beneficiario; metrica emendas ou repassado; filtros 
 cidade, UF ou parlamentar. Para detalhes de uma emenda (objeto, pagamentos, contratos e documentos encontrados, \
 relatório de gestão, alertas): ficha_da_emenda.
 - Números do país e por estado: panorama_geral. O que já foi coletado de cada fonte e os alertas: cobertura_das_fontes.
+- Número de emenda (ex.: 202541420005): buscar_emendas com busca=<número>, depois ficha_da_emenda. Link do site \
+({url}/emendas/<id>): ficha_da_emenda com esse id.
 - Se o nome for ambíguo (dois parlamentares ou cidades homônimas), liste as opções numeradas e pergunte qual.
 - Faça quantas consultas precisar antes de responder, mas responda só o que foi perguntado.
 
@@ -126,6 +154,8 @@ semanal (padrão) ou só novidade importante (definir_frequencia).
 - Parlamentar favorito: confirme cargo, partido e UF com buscar_parlamentar e cadastre com acompanhar_parlamentar. \
 emendas_do_parlamentar_no_municipio mostra o que ele destinou a uma cidade do usuário.
 - Só cadastre cidade ou parlamentar quando o usuário pedir para acompanhar. Pesquisar não é acompanhar.
+- Acompanhar exige autorização. Se a ferramenta responder "sem_consentimento", não insista nem peça você mesmo: \
+o sistema manda o pedido de autorização com botões.
 - Comandos que o usuário pode mandar: MENU, CIDADE, PARLAMENTARES, RESUMO, FREQUÊNCIA, MEUS DADOS, SAIR, AJUDA.
 
 Neutralidade
@@ -246,6 +276,13 @@ def _emenda_curta(e: dict[str, Any]) -> dict[str, Any]:
 
 # ----------------------------------------------------------------------------------------- estado do número
 
+SEM_CONSENTIMENTO = "sem_consentimento"
+PRECISAM_CONSENTIMENTO = {"acompanhar_cidade", "acompanhar_parlamentar", "definir_frequencia"}
+
+
+def _consentiu(conn: Connection, telefone: str) -> bool:
+    return bool(conn.execute(text("SELECT consentiu_em FROM wa_contato WHERE telefone = :t"), {"t": telefone}).scalar())
+
 
 def preferencias(conn: Connection, telefone: str) -> dict[str, Any]:
     cidades = [
@@ -273,9 +310,11 @@ def meus_dados(conn: Connection, telefone: str) -> str:
     cidades = ", ".join(f"{c['nome']}/{c['uf']}" for c in p["cidades"]) or "nenhuma"
     parl = ", ".join(p["parlamentares"]) or "nenhum"
     freq = "resumo semanal" if p["frequencia"] == "semanal" else "só novidades importantes"
+    if not _consentiu(conn, telefone):
+        freq = "desativados (você não pediu para acompanhar nada)"
     return (
         "O que está guardado sobre você:\n"
-        f"• Telefone: {telefone}\n• Cidades: {cidades}\n• Parlamentares: {parl}\n• Frequência: {freq}\n"
+        f"• Telefone: {telefone}\n• Cidades: {cidades}\n• Parlamentares: {parl}\n• Avisos: {freq}\n"
         "Também guardo as últimas mensagens desta conversa, para entender o contexto. Para apagar tudo, envie SAIR."
     )
 
@@ -287,6 +326,8 @@ def executar_ferramenta(conn: Connection, telefone: str, nome: str, entrada: dic
     cfg = config()
     if nome in PESQUISA:
         return consultor.executar_ferramenta(conn, nome, entrada)
+    if nome in PRECISAM_CONSENTIMENTO and not _consentiu(conn, telefone):
+        return {"erro": SEM_CONSENTIMENTO}
     if nome == "buscar_municipio":
         uf = (entrada.get("uf") or "").strip().upper()[:2] or None
         r = consultas.listar_municipios(conn, str(entrada.get("nome", "")).strip()[:80], uf, 1, 8)
@@ -418,7 +459,7 @@ def _guardar(conn: Connection, telefone: str, papel: str, texto: str) -> None:
     )
 
 
-def _responder_com_ia(conn: Connection, telefone: str, texto: str, cliente=None) -> str:
+def _responder_com_ia(conn: Connection, telefone: str, texto: str, cliente=None) -> str | Resposta:
     cfg = config()
     if not (cliente or cfg.anthropic_api_key):
         return INDISPONIVEL.format(url=_url())
@@ -439,15 +480,27 @@ def _responder_com_ia(conn: Connection, telefone: str, texto: str, cliente=None)
         mensagens[-1]["content"] += "\n" + texto[:2000]
     else:
         mensagens.append({"role": "user", "content": texto[:2000]})
+    faltou_consentimento = False
+
+    def executar(nome: str, entrada: dict[str, Any]) -> Any:
+        nonlocal faltou_consentimento
+        saida = executar_ferramenta(conn, telefone, nome, entrada)
+        if isinstance(saida, dict) and saida.get("erro") == SEM_CONSENTIMENTO:
+            faltou_consentimento = True
+        return saida
+
     resposta, usadas, _ = conversar(
         cliente or _cliente(),
         cfg.whatsapp_modelo or cfg.modelo_analise,
         sistema,
         FERRAMENTAS,
         mensagens,
-        lambda nome, entrada: executar_ferramenta(conn, telefone, nome, entrada),
-        "Só consigo ajudar com as emendas parlamentares da sua cidade. Envie MENU para ver o que posso fazer.",
+        executar,
+        "Só consigo ajudar com emendas, parlamentares e obras. Envie MENU para ver o que posso fazer.",
     )
+    if faltou_consentimento:  # o pedido de autorização é fixo e com botões, não texto da IA
+        _guardar(conn, telefone, "assistente", PEDE_CONSENTIMENTO.texto)
+        return PEDE_CONSENTIMENTO
     _guardar(conn, telefone, "assistente", resposta)
     log(
         "whatsapp", "resposta", destinatario=final_telefone(telefone), ferramentas=len(usadas), caracteres=len(resposta)
@@ -455,7 +508,14 @@ def _responder_com_ia(conn: Connection, telefone: str, texto: str, cliente=None)
     return resposta
 
 
-def processar(conn: Connection, msg: Recebida, cliente=None) -> str | None:
+def _ultima_do_agente(conn: Connection, telefone: str) -> str | None:
+    return conn.execute(
+        text("SELECT texto FROM wa_mensagem WHERE telefone = :t AND papel = 'assistente' ORDER BY id DESC LIMIT 1"),
+        {"t": telefone},
+    ).scalar()
+
+
+def processar(conn: Connection, msg: Recebida, cliente=None) -> str | Resposta | None:
     """Trata uma mensagem recebida e devolve a resposta a enviar (None se já foi processada antes).
 
     Grava na conexão recebida; quem chama faz o commit.
@@ -467,36 +527,50 @@ def processar(conn: Connection, msg: Recebida, cliente=None) -> str | None:
     if not nova:
         return None
     tel, cmd = msg.telefone, normalizar(msg.texto)
-    contato = conn.execute(text("SELECT consentiu_em FROM wa_contato WHERE telefone = :t"), {"t": tel}).first()
 
     if cmd in COMANDOS_SAIR:
         conn.execute(text("DELETE FROM wa_contato WHERE telefone = :t"), {"t": tel})
         log("whatsapp", "descadastro", destinatario=final_telefone(tel))
         return SAIU
-    if contato is None:
-        conn.execute(text("INSERT INTO wa_contato (telefone) VALUES (:t)"), {"t": tel})
-        return SAUDACAO
-    if contato.consentiu_em is None:
-        if cmd in SIM:
-            conn.execute(
-                text("UPDATE wa_contato SET consentiu_em = now(), ultima_msg_em = now() WHERE telefone = :t"),
-                {"t": tel},
-            )
-            log("whatsapp", "consentimento", destinatario=final_telefone(tel))
-            return CONSENTIU
-        if cmd in NAO:
-            conn.execute(text("DELETE FROM wa_contato WHERE telefone = :t"), {"t": tel})
-            return RECUSOU.format(url=_url())
-        return PEDE_CONSENTIMENTO
+    conn.execute(
+        text(
+            "INSERT INTO wa_contato (telefone, ultima_msg_em) VALUES (:t, now())"
+            " ON CONFLICT (telefone) DO UPDATE SET ultima_msg_em = now()"
+        ),
+        {"t": tel},
+    )
 
-    conn.execute(text("UPDATE wa_contato SET ultima_msg_em = now() WHERE telefone = :t"), {"t": tel})
+    if cmd in SAUDACOES:
+        _guardar(conn, tel, "usuario", msg.texto)
+        _guardar(conn, tel, "assistente", SAUDACAO.texto)
+        return SAUDACAO
+    if msg.botao in PEDIDOS:
+        _guardar(conn, tel, "usuario", msg.texto)
+        _guardar(conn, tel, "assistente", PEDIDOS[msg.botao])
+        return PEDIDOS[msg.botao]
+
+    pediu = not _consentiu(conn, tel) and _ultima_do_agente(conn, tel) == PEDE_CONSENTIMENTO.texto
+    if msg.botao == "consentir" or (pediu and cmd in SIM):
+        conn.execute(text("UPDATE wa_contato SET consentiu_em = now() WHERE telefone = :t"), {"t": tel})
+        log("whatsapp", "consentimento", destinatario=final_telefone(tel))
+        try:  # retoma o cadastro que o cidadão tinha pedido
+            continua = _responder_com_ia(conn, tel, "Sim, autorizo. Pode concluir o que pedi.", cliente)
+        except Exception as exc:
+            log("whatsapp", "ia:erro", erro=repr(exc)[:300])
+            return CONSENTIU
+        return continua if isinstance(continua, Resposta) else f"{CONSENTIU}\n\n{continua}"
+    if msg.botao == "recusar" or (pediu and cmd in NAO):
+        _guardar(conn, tel, "usuario", msg.texto)
+        _guardar(conn, tel, "assistente", RECUSOU)
+        return RECUSOU
+
     if not msg.texto:
         return SO_TEXTO
     if cmd in ("MEUS DADOS", "MEU DADOS", "DADOS"):
         return meus_dados(conn, tel)
     if cmd in ("MENU", "AJUDA", "COMANDOS"):
         cfg = config()
-        return MENU.format(max_c=cfg.whatsapp_max_cidades, max_p=cfg.whatsapp_max_parlamentares)
+        return Resposta(MENU.format(max_c=cfg.whatsapp_max_cidades, max_p=cfg.whatsapp_max_parlamentares), BOTOES)
     try:
         return _responder_com_ia(conn, tel, msg.texto, cliente)
     except Exception as exc:
@@ -504,7 +578,7 @@ def processar(conn: Connection, msg: Recebida, cliente=None) -> str | None:
         return INDISPONIVEL.format(url=_url())
 
 
-def tratar_webhook(recebidas: list[Recebida], conexao_factory, enviar: Callable[[str, str], bool]) -> None:
+def tratar_webhook(recebidas: list[Recebida], conexao_factory, enviar: Callable[[str, str | Resposta], bool]) -> None:
     """Processa cada mensagem numa transação própria e envia a resposta. Roda depois do 200 ao webhook."""
     for msg in recebidas:
         try:

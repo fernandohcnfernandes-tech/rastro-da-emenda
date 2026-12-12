@@ -20,6 +20,16 @@ class Recebida:
     id_mensagem: str
     telefone: str
     texto: str
+    botao: str = ""  # id do botão tocado (resposta interativa), vazio para texto digitado
+
+
+@dataclass(frozen=True)
+class Resposta:
+    """Mensagem com botões de resposta rápida: até 3, título com até 20 caracteres."""
+
+    texto: str
+    botoes: tuple[tuple[str, str], ...]  # (id, título)
+    rodape: str = ""
 
 
 def assinatura_valida(corpo: bytes, cabecalho: str | None, segredo: str) -> bool:
@@ -37,18 +47,20 @@ def mensagens_recebidas(payload: dict[str, Any]) -> list[Recebida]:
         for mudanca in entrada.get("changes") or []:
             valor = mudanca.get("value") or {}
             for m in valor.get("messages") or []:
-                tipo = m.get("type")
+                tipo, botao = m.get("type"), ""
                 if tipo == "text":
                     texto = (m.get("text") or {}).get("body", "")
                 elif tipo == "button":
-                    texto = (m.get("button") or {}).get("text", "")
+                    b = m.get("button") or {}
+                    texto, botao = b.get("text", ""), b.get("payload", "")
                 elif tipo == "interactive":
                     i = m.get("interactive") or {}
-                    texto = (i.get("button_reply") or i.get("list_reply") or {}).get("title", "")
+                    r = i.get("button_reply") or i.get("list_reply") or {}
+                    texto, botao = r.get("title", ""), r.get("id", "")
                 else:
                     texto = ""  # áudio, imagem etc.: o agente responde que só entende texto
                 if m.get("id") and m.get("from"):
-                    saida.append(Recebida(m["id"], m["from"], texto.strip()))
+                    saida.append(Recebida(m["id"], m["from"], texto.strip(), botao or ""))
     return saida
 
 
@@ -84,6 +96,25 @@ def enviar_texto(telefone: str, texto: str) -> bool:
             "text": {"body": texto[:LIMITE_TEXTO], "preview_url": False},
         }
     )
+
+
+def enviar_botoes(telefone: str, resposta: Resposta) -> bool:
+    """Mensagem interativa com botões (corpo até 1024 caracteres). Só dentro da janela de 24h."""
+    interativo: dict[str, Any] = {
+        "type": "button",
+        "body": {"text": resposta.texto[:1024]},
+        "action": {"buttons": [{"type": "reply", "reply": {"id": i, "title": t[:20]}} for i, t in resposta.botoes[:3]]},
+    }
+    if resposta.rodape:
+        interativo["footer"] = {"text": resposta.rodape[:60]}
+    return _postar({"messaging_product": "whatsapp", "to": telefone, "type": "interactive", "interactive": interativo})
+
+
+def enviar(telefone: str, resposta: str | Resposta) -> bool:
+    """Envia texto ou mensagem com botões, conforme o tipo da resposta do agente."""
+    if isinstance(resposta, Resposta):
+        return enviar_botoes(telefone, resposta)
+    return enviar_texto(telefone, resposta)
 
 
 def enviar_template(telefone: str, nome: str, parametros: list[str]) -> bool:

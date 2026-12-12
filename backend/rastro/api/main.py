@@ -441,5 +441,5 @@ async def whatsapp_receber(request: Request, tarefas: BackgroundTasks) -> dict:
         raise HTTPException(400, "JSON inválido") from None
     recebidas = meta.mensagens_recebidas(payload)
     if recebidas:
-        tarefas.add_task(agente_whatsapp.tratar_webhook, recebidas, transacao, meta.enviar_texto)
+        tarefas.add_task(agente_whatsapp.tratar_webhook, recebidas, transacao, meta.enviar)
     return {"ok": True}
