@@ -177,23 +177,33 @@ export function AppShell({ children, rodape }: { children: React.ReactNode; roda
   const menu = (
     <nav aria-label="Navegação principal" className="flex h-full flex-col">
       <div className={`mb-6 flex items-start ${estreito ? "justify-center" : "justify-between"} gap-2 px-2`}>
-        <Link href="/" className="block" aria-label="Rastro da Emenda — início">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/marca/qkvworks-logo-negativo.svg"
-            alt="QKV works"
-            className={`claro:hidden ${estreito ? "h-10 w-10 object-cover object-left" : "h-9 w-auto"}`}
-          />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/marca/qkvworks-logo-positivo.svg"
-            alt="QKV works"
-            className={`hidden claro:block ${estreito ? "h-10 w-10 object-cover object-left" : "h-9 w-auto"}`}
-          />
+        <div>
+          <a
+            href="https://www.qkv.com.br"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block"
+            aria-label="QKV works — abrir site institucional"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/marca/qkvworks-logo-negativo.svg"
+              alt="QKV works"
+              className={`claro:hidden ${estreito ? "h-10 w-10 object-cover object-left" : "h-9 w-auto"}`}
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/marca/qkvworks-logo-positivo.svg"
+              alt="QKV works"
+              className={`hidden claro:block ${estreito ? "h-10 w-10 object-cover object-left" : "h-9 w-auto"}`}
+            />
+          </a>
           {!estreito && (
-            <span className="mt-3 block text-[15px] font-semibold tracking-tight text-texto">Rastro da Emenda</span>
+            <Link href="/" className="mt-3 block text-[15px] font-semibold tracking-tight text-texto">
+              Rastro da Emenda
+            </Link>
           )}
-        </Link>
+        </div>
         {gaveta && (
           <button onClick={() => setGaveta(false)} className="rounded-lg p-2 text-apoio hover:bg-superficie-2" aria-label="Fechar menu">
             <X className="h-5 w-5" />
