@@ -9,9 +9,6 @@ jobs:
   atualizar:
     runs-on: ubuntu-latest
     timeout-minutes: 360
-    defaults:
-      run:
-        working-directory: backend
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -39,5 +36,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .
         if: steps.segredos.outputs.ok == 'true'
+        working-directory: backend
       - run: python -m rastro.db.migrar && python -m rastro.jobs.atualizacao_semanal
         if: steps.segredos.outputs.ok == 'true'
+        working-directory: backend
