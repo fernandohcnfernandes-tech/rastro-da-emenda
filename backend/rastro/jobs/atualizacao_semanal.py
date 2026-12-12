@@ -108,6 +108,9 @@ def executar(
         mudancas = _mudancas(antes, depois)
         mensagens = alertas.montar_mensagens(mudancas, _assinaturas(), config().url_site)
         _etapa(resumo, "alertas", alertas.enviar, mensagens)
+        from rastro.whatsapp import avisos
+
+        _etapa(resumo, "whatsapp", avisos.enviar, mudancas)
         resumo["mudancas_de_status"] = len(mudancas)
         resumo["novas_avaliacoes"] = len(set(depois) - set(antes))
         resumo["distribuicao"] = _distribuicao()

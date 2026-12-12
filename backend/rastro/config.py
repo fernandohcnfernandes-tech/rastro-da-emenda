@@ -44,6 +44,18 @@ class Config(BaseSettings):
     # Origens aceitas pelo CORS da API, separadas por vírgula.
     cors_origens: str = "https://rastrodaemenda.com.br,http://localhost:3000"
 
+    # WhatsApp (Cloud API oficial da Meta): agente "Rastro no WhatsApp"
+    whatsapp_phone_number_id: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_app_secret: str = ""  # valida a assinatura X-Hub-Signature-256 do webhook
+    whatsapp_verify_token: str = ""  # combinado com o painel da Meta ao cadastrar o webhook
+    whatsapp_api_version: str = "v23.0"
+    whatsapp_template_atualizacao: str = ""  # template aprovado para avisos fora da janela de 24h
+    whatsapp_template_idioma: str = "pt_BR"
+    whatsapp_modelo: str = ""  # vazio = MODELO_RAPIDO
+    whatsapp_max_cidades: int = 3
+    whatsapp_max_parlamentares: int = 5
+
 
 @lru_cache
 def config() -> Config:

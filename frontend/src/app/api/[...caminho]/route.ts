@@ -14,8 +14,12 @@ async function repassar(req: Request, caminho: string[]): Promise<Response> {
       accept: "*/*",
       // IP do visitante (posto pelo Caddy), para os limites por IP da API.
       ...(req.headers.get("x-forwarded-for") ? { "x-forwarded-for": req.headers.get("x-forwarded-for")! } : {}),
+      // Assinatura do webhook do WhatsApp: a API confere o HMAC sobre o corpo exato, por isso o corpo vai em bytes.
+      ...(req.headers.get("x-hub-signature-256")
+        ? { "x-hub-signature-256": req.headers.get("x-hub-signature-256")! }
+        : {}),
     },
-    body: req.method === "POST" ? await req.text() : undefined,
+    body: req.method === "POST" ? await req.arrayBuffer() : undefined,
   });
   return new Response(resp.body, {
     status: resp.status,
@@ -35,6 +39,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ caminho: strin
     rota !== "assinaturas" &&
     rota !== "acessos" &&
     rota !== "assistente/perguntar" &&
+    rota !== "whatsapp/webhook" &&
     !/^emendas\/\d+\/(assistente|dossie-com-analise)$/.test(rota)
   ) {
     return Response.json({ detail: "não permitido" }, { status: 405 });
