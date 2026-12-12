@@ -578,10 +578,17 @@ def processar(conn: Connection, msg: Recebida, cliente=None) -> str | Resposta |
         return INDISPONIVEL.format(url=_url())
 
 
-def tratar_webhook(recebidas: list[Recebida], conexao_factory, enviar: Callable[[str, str | Resposta], bool]) -> None:
+def tratar_webhook(
+    recebidas: list[Recebida],
+    conexao_factory,
+    enviar: Callable[[str, str | Resposta], bool],
+    digitando: Callable[[str], bool] | None = None,
+) -> None:
     """Processa cada mensagem numa transação própria e envia a resposta. Roda depois do 200 ao webhook."""
     for msg in recebidas:
         try:
+            if digitando:  # "digitando..." enquanto a IA consulta a base
+                digitando(msg.id_mensagem)
             with conexao_factory() as conn:
                 resposta = processar(conn, msg)
             if resposta:

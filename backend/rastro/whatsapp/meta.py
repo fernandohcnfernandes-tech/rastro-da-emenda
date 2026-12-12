@@ -110,6 +110,18 @@ def enviar_botoes(telefone: str, resposta: Resposta) -> bool:
     return _postar({"messaging_product": "whatsapp", "to": telefone, "type": "interactive", "interactive": interativo})
 
 
+def digitando(id_mensagem: str) -> bool:
+    """Marca a mensagem como lida e mostra "digitando..." ao cidadão (some com a resposta ou após 25 s)."""
+    return _postar(
+        {
+            "messaging_product": "whatsapp",
+            "status": "read",
+            "message_id": id_mensagem,
+            "typing_indicator": {"type": "text"},
+        }
+    )
+
+
 def enviar(telefone: str, resposta: str | Resposta) -> bool:
     """Envia texto ou mensagem com botões, conforme o tipo da resposta do agente."""
     if isinstance(resposta, Resposta):

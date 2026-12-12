@@ -234,7 +234,13 @@ def test_webhook_verificacao_e_assinatura(banco, monkeypatch) -> None:
     assert cli.post("/whatsapp/webhook", content=corpo, headers={"x-hub-signature-256": "sha256=0"}).status_code == 401
     r = cli.post("/whatsapp/webhook", content=corpo, headers={"x-hub-signature-256": _assinar(corpo)})
     assert r.status_code == 200
-    assert len(enviados) == 1  # tarefa em segundo plano roda ao fim da resposta
-    assert enviados[0]["to"] == "5521000000000" and enviados[0]["type"] == "interactive"
-    botoes = enviados[0]["interactive"]["action"]["buttons"]
+    assert len(enviados) == 2  # tarefa em segundo plano roda ao fim da resposta
+    assert enviados[0] == {
+        "messaging_product": "whatsapp",
+        "status": "read",
+        "message_id": "w1",
+        "typing_indicator": {"type": "text"},
+    }
+    assert enviados[1]["to"] == "5521000000000" and enviados[1]["type"] == "interactive"
+    botoes = enviados[1]["interactive"]["action"]["buttons"]
     assert [b["reply"]["id"] for b in botoes] == ["pesquisar_emenda", "pesquisar_parlamentar", "pesquisar_obra"]
