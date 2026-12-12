@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
+      AMBIENTE: producao
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       PORTAL_TRANSPARENCIA_API_KEY: ${{ secrets.PORTAL_TRANSPARENCIA_API_KEY }}
@@ -17,7 +18,8 @@ jobs:
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
-      URL_SITE: ${{ vars.URL_SITE }}
+      URL_SITE: ${{ vars.URL_SITE || 'https://rastrodaemenda.com.br' }}
+      CORS_ORIGENS: ${{ vars.URL_SITE || 'https://rastrodaemenda.com.br' }}
     steps:
       - name: Verificar segredos
         id: segredos

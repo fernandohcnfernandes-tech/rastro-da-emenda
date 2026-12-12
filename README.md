@@ -42,7 +42,7 @@ frontend/                Next.js 16 (App Router, TypeScript, Tailwind): visão g
 docs/                    fontes de dados, regras e semáforo, decisões, relatórios, submissão e relatório final
 ```
 
-Detalhes: [`docs/fontes-de-dados.md`](docs/fontes-de-dados.md) · [`docs/regras-e-semaforo.md`](docs/regras-e-semaforo.md) · [`docs/decisoes.md`](docs/decisoes.md) · [`docs/RELATORIO_FINAL.md`](docs/RELATORIO_FINAL.md).
+Detalhes: [`docs/fontes-de-dados.md`](docs/fontes-de-dados.md) · [`docs/regras-e-semaforo.md`](docs/regras-e-semaforo.md) · [`docs/decisoes.md`](docs/decisoes.md) · [`docs/configuracao-producao.md`](docs/configuracao-producao.md) · [`docs/RELATORIO_FINAL.md`](docs/RELATORIO_FINAL.md).
 
 ## Como rodar (desenvolvimento)
 
@@ -90,7 +90,8 @@ O repositório traz `backend/Dockerfile`, `frontend/Dockerfile` e `docker-compos
 
 ```bash
 # no servidor, na raiz do repositório
-cp .env.example .env && echo "POSTGRES_PASSWORD=<senha forte>" >> .env   # e as chaves desejadas; URL_SITE=https://seu-dominio
+cp .env.example .env && echo "POSTGRES_PASSWORD=<senha forte>" >> .env   # e as chaves desejadas
+# Antes de subir, defina URL_SITE=https://seu-dominio e inclua a mesma origem em CORS_ORIGENS.
 docker compose -f docker-compose.prod.yml up -d --build                    # API em 127.0.0.1:8000, site em 127.0.0.1:3000
 # cargas (uma vez) num contêiner de job próprio — não use "exec api": um novo deploy recria a API e interrompe o job
 J="docker compose -f docker-compose.prod.yml --env-file .env run --rm atualizacao python -m"
