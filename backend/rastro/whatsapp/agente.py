@@ -20,6 +20,7 @@ from rastro.api import consultas
 from rastro.config import config
 from rastro.log import log
 from rastro.util import sem_acentos
+from rastro.whatsapp import retencao
 from rastro.whatsapp.meta import Recebida, Resposta, final_telefone
 
 HISTORICO = 12  # mensagens anteriores mandadas à IA
@@ -30,7 +31,7 @@ BOTOES = (
     ("pesquisar_parlamentar", "Buscar parlamentar"),
     ("pesquisar_obra", "Buscar obra"),
 )
-RODAPE = "Guardo só seu número e a conversa. SAIR apaga."
+RODAPE = "A conversa é apagada em 24 h. SAIR apaga tudo."
 SAUDACAO = Resposta(
     "Olá! 👋 Eu sou o *Rastro*, assistente público e gratuito do Rastro da Emenda. Acompanho as emendas Pix: o "
     "dinheiro que deputados e senadores mandam direto para prefeituras e estados.\n\n"
@@ -61,8 +62,10 @@ SAUDACOES = {"OI", "OIE", "OII", "OLA", "OLAR", "OI TUDO BEM", "OLA TUDO BEM", "
              "OI BOA NOITE", "OLA BOM DIA", "OLA BOA TARDE", "OLA BOA NOITE", "BOM DIA", "BOA TARDE", "BOA NOITE",
              "E AI", "EAI", "HELLO", "HI", "INICIO", "COMECAR", "OI RASTRO", "OLA RASTRO"}  # fmt: skip
 PEDE_CONSENTIMENTO = Resposta(
-    "Para te mandar novidades, preciso guardar seu número, as cidades e os parlamentares que você escolher (nada "
-    "além disso). Você pode apagar tudo quando quiser enviando SAIR. Posso guardar?",
+    "Para te mandar novidades, preciso guardar seu número, as cidades e os parlamentares que você escolher, e mais "
+    "nada. Atenção: a lista de parlamentares pode indicar preferência política. Ela serve só para os avisos e nunca é "
+    "compartilhada, vendida nem usada para outro fim. Fica guardada até você enviar SAIR (ou após 12 meses sem "
+    "conversa). Posso guardar?",
     (("consentir", "Sim, pode guardar"), ("recusar", "Não, obrigado")),
 )
 CONSENTIU = "Obrigado! Autorização registrada."
@@ -315,7 +318,7 @@ def meus_dados(conn: Connection, telefone: str) -> str:
     return (
         "O que está guardado sobre você:\n"
         f"• Telefone: {telefone}\n• Cidades: {cidades}\n• Parlamentares: {parl}\n• Avisos: {freq}\n"
-        "Também guardo as últimas mensagens desta conversa, para entender o contexto. Para apagar tudo, envie SAIR."
+        "As mensagens desta conversa ficam só 24 horas, para eu entender o contexto. Para apagar tudo, envie SAIR."
     )
 
 
@@ -585,6 +588,11 @@ def tratar_webhook(
     digitando: Callable[[str], bool] | None = None,
 ) -> None:
     """Processa cada mensagem numa transação própria e envia a resposta. Roda depois do 200 ao webhook."""
+    try:  # aplica a retenção antes de ler o histórico: conversa com mais de 24 h não volta para a IA
+        with conexao_factory() as conn:
+            retencao.limpar(conn)
+    except Exception as exc:
+        log("whatsapp", "retencao:erro", erro=repr(exc)[:300])
     for msg in recebidas:
         try:
             if digitando:  # "digitando..." enquanto a IA consulta a base

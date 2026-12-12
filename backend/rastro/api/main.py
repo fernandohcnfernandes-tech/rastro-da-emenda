@@ -7,6 +7,7 @@ import re
 import threading
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
@@ -21,9 +22,17 @@ from rastro.config import config
 from rastro.db.conexao import engine, transacao
 from rastro.log import log
 from rastro.whatsapp import agente as agente_whatsapp
-from rastro.whatsapp import meta
+from rastro.whatsapp import meta, retencao
+
+
+@asynccontextmanager
+async def _ciclo(_app: FastAPI):
+    retencao.iniciar(transacao)  # apaga conversas e contatos do WhatsApp nos prazos da LGPD
+    yield
+
 
 app = FastAPI(
+    lifespan=_ciclo,
     title="Rastro da Emenda",
     version=__version__,
     description="Segue cada real da emenda parlamentar até o contrato no município. Aponta indícios, não acusações.",

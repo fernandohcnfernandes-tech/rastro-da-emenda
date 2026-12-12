@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, text
 from rastro import config as modulo_config
 from rastro.alertas import Mudanca
 from rastro.db import conexao
-from rastro.whatsapp import agente, meta
+from rastro.whatsapp import agente, meta, retencao
 from rastro.whatsapp.avisos import Assinante, montar_avisos
 from tests.test_api import _popular, _url_teste
 
@@ -215,6 +215,32 @@ def test_pedido_de_autorizacao_com_botoes(banco) -> None:
         assert not agente._consentiu(conn, tel)
         assert agente.processar(conn, meta.Recebida("r3", tel, "Sim, pode guardar", "consentir"), None)
         assert agente._consentiu(conn, tel)
+
+
+def test_retencao_apaga_nos_prazos(banco) -> None:
+    with conexao.transacao() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO wa_contato (telefone, consentiu_em, ultima_msg_em) VALUES"
+                " ('1', NULL, now()),"  # pesquisou hoje: fica
+                " ('2', NULL, now() - interval '31 days'),"  # só pesquisou, sumiu há 31 dias: sai
+                " ('3', now(), now() - interval '200 days'),"  # autorizou avisos: fica
+                " ('4', now(), now() - interval '13 months')"  # autorizou, 13 meses sem conversa: sai
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO wa_mensagem (telefone, papel, texto, criado_em) VALUES"
+                " ('1', 'usuario', 'antiga', now() - interval '25 hours'), ('1', 'usuario', 'nova', now())"
+            )
+        )
+        conn.execute(text("INSERT INTO wa_recebida VALUES ('velho', now() - interval '3 days'), ('novo', now())"))
+        assert retencao.limpar(conn) == {"mensagens": 1, "sem_autorizacao": 1, "inativos": 1, "ids_recebidos": 1}
+        assert [
+            r[0] for r in conn.execute(text("SELECT telefone FROM wa_contato WHERE length(telefone) = 1 ORDER BY 1"))
+        ] == ["1", "3"]
+        assert conn.execute(text("SELECT texto FROM wa_mensagem WHERE telefone = '1'")).scalars().all() == ["nova"]
+        assert retencao.limpar(conn) == dict.fromkeys(retencao.REGRAS, 0)  # idempotente
 
 
 def test_webhook_verificacao_e_assinatura(banco, monkeypatch) -> None:

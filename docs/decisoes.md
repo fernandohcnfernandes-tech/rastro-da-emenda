@@ -114,3 +114,20 @@ Risco aceito: um cliente que envie POST de propósito (script) consegue gastar a
 
 CI (`.github/workflows/testes.yml`), em todo push e pull request: backend com PostgreSQL 16 (`ruff check`, `ruff format --check`, `pytest`) e frontend (`npm ci`, lint, `tsc --noEmit`, `next build`). Os testes de API criam o banco `rastro_teste` no servidor apontado por `DATABASE_URL`; fora da CI são pulados se não houver PostgreSQL, e na CI a variável `RASTRO_EXIGE_BANCO=1` transforma a falta do banco em falha, para que não passem despercebidos como "pulados".
 
+
+## 12/12/2026 — Rastro no WhatsApp: dados do cidadão e retenção (LGPD)
+
+Contexto: o agente do WhatsApp (Cloud API oficial da Meta) recebe o telefone e o texto de quem escreve. Perguntar sobre um parlamentar, ou pedir para acompanhá-lo, pode revelar opinião política, que a LGPD trata como dado sensível (art. 5º, II, e art. 11).
+
+Decisão:
+
+- **Pesquisar não exige cadastro.** Responder ao que o cidadão perguntou usa o telefone só para devolver a resposta (art. 7º, V). A saudação já avisa no rodapé que a conversa é apagada em 24 h e que SAIR apaga tudo.
+- **Avisos exigem autorização expressa, com botões.** Só ao acompanhar cidade ou parlamentar (ou mudar a frequência) o sistema pede consentimento (art. 7º, I, e art. 11, I). O texto diz que a lista de parlamentares pode indicar preferência política e que serve só para os avisos. A IA não registra consentimento: o pedido e a resposta são tratados sem IA.
+- **Retenção mínima** (`rastro/whatsapp/retencao.py`, a cada hora numa thread da API e antes de cada lote do webhook):
+  - mensagens da conversa: apagadas 24 h depois de enviadas;
+  - quem só pesquisou: apagado após 30 dias sem falar com o Rastro;
+  - quem autorizou avisos: mantido até SAIR ou 12 meses sem interação;
+  - ids de mensagem (sem dado pessoal, para não responder em dobro): 2 dias.
+- **O telefone não vai para a IA**; o texto da pergunta vai à Anthropic só para gerar a resposta. Nos logs o telefone aparece só com os 4 últimos dígitos.
+- Direitos do titular pelo próprio canal: MEUS DADOS (acesso, art. 18, II) e SAIR (eliminação imediata em cascata, art. 18, VI).
+- Não há perfil político, venda nem compartilhamento dos dados. Estatística de uso, se houver, só agregada e anônima.
