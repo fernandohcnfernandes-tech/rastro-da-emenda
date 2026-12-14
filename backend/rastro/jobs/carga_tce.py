@@ -20,6 +20,7 @@ from rastro.log import cronometro, log
 from rastro.util import normalizar_cnpj
 
 LOTE = 2000
+LIMITE_ERROS_SEGUIDOS_RN = 5
 IDADE_MAXIMA_ARQUIVO_S = 6 * 24 * 3600  # o TCE-RS atualiza os arquivos diariamente; a carga semanal rebaixa
 
 
@@ -292,12 +293,18 @@ def carregar_tce_rn(desde: date) -> dict[str, Any]:
         cobertos = _marcar_cobertura(tce_rn.SIGLA, "RN", [a[1] for a in alvos])
         totais = {"prefeituras": len(alvos), "entes_cobertos": cobertos, "lidos": 0, "gravados": 0, "erros": 0}
         lote: dict[tuple[str, str], dict[str, Any]] = {}
+        seguidos = 0  # falhas consecutivas: com a API fora do ar, não vale insistir nas ~185 unidades
         with cronometro("tce_rn", "contratos") as info:
             for identificador, cnpj_ente, codigo in alvos:
+                if seguidos >= LIMITE_ERROS_SEGUIDOS_RN:
+                    log("tce_rn", "contratos:abortado", motivo=f"{seguidos} falhas seguidas; fonte indisponível")
+                    break
                 try:
                     itens = tce_rn.contratos(cli, identificador)
+                    seguidos = 0
                 except Exception as exc:
                     totais["erros"] += 1
+                    seguidos += 1
                     log("tce_rn", "contratos:erro", unidade=identificador, erro=repr(exc)[:200])
                     continue
                 for r in itens:

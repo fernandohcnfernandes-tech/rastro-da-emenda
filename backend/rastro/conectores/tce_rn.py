@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from rastro.conectores.base import ClienteHttp
+from rastro.conectores.base import ClienteHttp, ErroFonte
 from rastro.util import data_ou_none, decimal_ou_none, mascarar_cpf, normalizar_cnpj, sem_acentos
 
 BASE = "https://apidadosabertos.tce.rn.gov.br"
@@ -30,7 +30,14 @@ def eh_prefeitura(u: dict[str, Any]) -> bool:
 
 
 def contratos(cli: ClienteHttp, identificador: int) -> list[dict[str, Any]]:
-    return cli.get(f"/api/ContratosApi/Contratos/Json/{identificador}/true") or []
+    """Contratos da unidade. A API do TCE-RN responde HTTP 200 com uma string JSON de erro ("Ocorreu um error")
+    quando falha por dentro; isso vira ErroFonte (a carga conta o erro e segue) em vez de quebrar a etapa inteira."""
+    dados = cli.get(f"/api/ContratosApi/Contratos/Json/{identificador}/true")
+    if dados is None:
+        return []
+    if not isinstance(dados, list):
+        raise ErroFonte(f"resposta inesperada do TCE-RN para a unidade {identificador}: {repr(dados)[:120]}")
+    return [r for r in dados if isinstance(r, dict)]
 
 
 def evidencia_de_contrato(r: dict[str, Any], cnpj_ente: str, codigo_ibge: str | None) -> dict[str, Any]:

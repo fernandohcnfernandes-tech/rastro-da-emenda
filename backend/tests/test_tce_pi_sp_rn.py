@@ -66,3 +66,23 @@ def test_rn_unidades_e_contratos() -> None:
     evid = [tce_rn.evidencia_de_contrato(r, "1" * 14, "2400109") for r in contratos]
     assert all(e["id_externo"].startswith("rn:") and e["valor"] and e["data_publicacao"] for e in evid)
     assert all(" " not in (e["url"] or "") for e in evid)
+
+
+def test_rn_resposta_de_erro_da_api_vira_erro_de_fonte() -> None:
+    import pytest
+
+    from rastro.conectores.base import ErroFonte
+
+    class Cli:
+        def __init__(self, resposta) -> None:
+            self.resposta = resposta
+
+        def get(self, *_a, **_k):
+            return self.resposta
+
+    with pytest.raises(ErroFonte):
+        tce_rn.contratos(Cli("Ocorreu um error"), 337)  # type: ignore[arg-type]
+    with pytest.raises(ErroFonte):
+        tce_rn.contratos(Cli({"mensagem": "x"}), 337)  # type: ignore[arg-type]
+    assert tce_rn.contratos(Cli(None), 337) == []  # type: ignore[arg-type]
+    assert tce_rn.contratos(Cli([{"idContrato": 1}, "lixo"]), 337) == [{"idContrato": 1}]  # type: ignore[arg-type]
