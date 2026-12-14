@@ -20,7 +20,7 @@ from rastro.agente import assistente, consultor
 from rastro.api import consultas, dossie
 from rastro.config import config
 from rastro.db.conexao import engine, transacao
-from rastro.log import log
+from rastro.log import log, proteger_log_de_acesso
 from rastro.whatsapp import agente as agente_whatsapp
 from rastro.whatsapp import meta, retencao
 
@@ -44,6 +44,8 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+proteger_log_de_acesso()  # o log de acesso não pode guardar o hub.verify_token do webhook do WhatsApp
 
 Status = Literal["verde", "amarelo", "laranja", "vermelho", "azul", "cinza"]
 Alerta = Literal["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"]
